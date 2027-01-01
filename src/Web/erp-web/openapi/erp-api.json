@@ -57664,6 +57664,76 @@
         }
       }
     },
+    "/api/purchasing/invoices/preview": {
+      "post": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "PreviewSupplierInvoice",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewSupplierInvoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoicePreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/purchasing/invoices/generate": {
       "post": {
         "tags": [
@@ -145646,6 +145716,98 @@
       "InvoiceMatchStatus": {
         "type": "integer"
       },
+      "InvoicePreview": {
+        "required": [
+          "lines",
+          "vat",
+          "currencyCode",
+          "netAmount",
+          "vatAmount",
+          "totalAmount"
+        ],
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvoicePreviewLine"
+            }
+          },
+          "vat": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvoicePreviewVat"
+            }
+          },
+          "currencyCode": {
+            "type": "string"
+          },
+          "netAmount": {
+            "type": "string",
+            "format": "decimal"
+          },
+          "vatAmount": {
+            "type": "string",
+            "format": "decimal"
+          },
+          "totalAmount": {
+            "type": "string",
+            "format": "decimal"
+          }
+        }
+      },
+      "InvoicePreviewLine": {
+        "required": [
+          "netAmount"
+        ],
+        "type": "object",
+        "properties": {
+          "netAmount": {
+            "type": "string",
+            "format": "decimal"
+          }
+        }
+      },
+      "InvoicePreviewVat": {
+        "required": [
+          "vatRateId",
+          "vatPercent",
+          "vatOperationType",
+          "baseAmount",
+          "vatCalculated",
+          "vatAmount",
+          "isReverseCharge"
+        ],
+        "type": "object",
+        "properties": {
+          "vatRateId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "vatPercent": {
+            "type": "string",
+            "format": "decimal"
+          },
+          "vatOperationType": {
+            "type": "string"
+          },
+          "baseAmount": {
+            "type": "string",
+            "format": "decimal"
+          },
+          "vatCalculated": {
+            "type": "string",
+            "format": "decimal"
+          },
+          "vatAmount": {
+            "type": "string",
+            "format": "decimal"
+          },
+          "isReverseCharge": {
+            "type": "boolean"
+          }
+        }
+      },
       "InvoiceReceiptInput": {
         "required": [
           "receiptDate",
@@ -159720,6 +159882,55 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/RequestValueLine"
+            }
+          }
+        }
+      },
+      "PreviewSupplierInvoice": {
+        "required": [
+          "id",
+          "partnerId",
+          "currencyCode",
+          "documentDate",
+          "lines",
+          "vat"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "partnerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "currencyCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "documentDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupplierInvoiceLineInput"
+            }
+          },
+          "vat": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/InvoiceVatInput"
             }
           }
         }
@@ -199286,6 +199497,18 @@
           "isReceivedAfter": {
             "type": "boolean",
             "default": false
+          },
+          "costCenterCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "projectCode": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

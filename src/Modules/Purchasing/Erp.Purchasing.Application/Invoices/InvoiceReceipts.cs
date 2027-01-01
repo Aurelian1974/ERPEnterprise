@@ -28,6 +28,7 @@ public sealed class InvoiceReceiptService(ISupplierInvoiceStore store, IGoodsRec
     IPurchaseSettingsProvider settings, ICurrentContext context)
 {
     public const string Behavior = "SupplierInvoice.WithReceipt";
+    public const string InvoiceTransaction = "FF-REC";
     private const string ReceiptTransaction = "NIR-FF";
     private const string SeparateReceipt = "înregistrați factura fără gestiune și recepționați marfa pe un NIR separat.";
 
@@ -89,6 +90,23 @@ public sealed class InvoiceReceiptService(ISupplierInvoiceStore store, IGoodsRec
         }
     }
 
+    /// <summary>
+    /// Linia scrisă de mână nu spune de unde vine marfa: dacă e deja pe un NIR nefacturat al furnizorului, ar intra a doua oară în stoc. Din e-Factura, același NIR e propus ca
+    /// sursă, iar linia cu sursă nu se recepționează. Se verifică toată marfa, la fiecare salvare: schimbarea furnizorului sau a datei aduce alte NIR-uri.
+    /// </summary>
+    public async Task EnsureNotReceivedAsync(SupplierInvoiceDetail invoice, bool isNew, CancellationToken ct)
+    {
+        var goods = GoodsLines(invoice);
+        var h = invoice.Header;
+        if (await receipts.FindUninvoicedAsync(context.CompanyId, h.PartnerId, h.DocumentDate, [.. goods.Select(l => l.ItemVariantId).Distinct()], ct).ConfigureAwait(false)
+            is { } received)
+        {
+            throw InvoiceErrors.Conflict(InvoiceErrorCodes.WithReceiptReceived, $"Marfa de pe linia {goods.First(l => l.ItemVariantId == received.ItemVariantId).LineNumber} este deja "
+                + $"pe NIR-ul {received.Number}, încă nefacturat; {(isNew ? "scrieți factura" : "anulați ciorna și scrieți factura din nou,")} fără gestiune, ca marfa să nu intre de două "
+                + "ori în stoc.");
+        }
+    }
+
     /// <summary>Verificările dinaintea validării, ca o cerere greșită să nu ajungă până la NIR. Null = factura nu face NIR.</summary>
     public async Task<InvoiceReceiptInput?> PrepareAsync(SupplierInvoiceDetail invoice, InvoiceReceiptInput? input, CancellationToken ct)
     {
@@ -122,9 +140,7 @@ public sealed class InvoiceReceiptService(ISupplierInvoiceStore store, IGoodsRec
         ArgumentNullException.ThrowIfNull(invoice);
         ArgumentNullException.ThrowIfNull(input);
         var companyId = context.CompanyId;
-        var transaction = (await transactions.ListForUserAsync(companyId, PurchaseDocumentTypes.GoodsReceipt, ct).ConfigureAwait(false))
-            .FirstOrDefault(t => t.Code == ReceiptTransaction && t.IsActive)
-            ?? throw new ErpException(ErpErrorKind.Conflict, "PURCH_NO_ACTIVE_TRANSACTION", $"Tranzacția {ReceiptTransaction} nu este activă sau nu vă este permisă.");
+        var transaction = await ManualTransactions.ByCodeAsync(transactions, companyId, PurchaseDocumentTypes.GoodsReceipt, ReceiptTransaction, ct).ConfigureAwait(false);
         var picks = GoodsLines(invoice).Select(l => new GenerationPick(PurchaseDocumentTypes.SupplierInvoice, invoice.Header.Id, l.Id, l.QtyBase, null, null)).ToList();
         var tracking = (input.Lines ?? []).ToDictionary(l => l.LineId, l => l.Tracking);
         var invoiced = new InvoicedReceipt(invoice.Header.ExchangeRate, invoice.Header.ExchangeRateDate,

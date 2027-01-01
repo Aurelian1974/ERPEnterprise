@@ -1,6 +1,4 @@
-using System.Globalization;
-using System.Net.Http.Json;
-using System.Text.Json.Serialization;
+using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
 using Erp.Data;
@@ -13,6 +11,12 @@ public sealed class InvoiceTradeStore(IDbSession session) : IInvoiceTradeStore
 {
     public Task<InvoiceTradeDto?> EnsureAsync(int companyId, long invoiceId, int userId, CancellationToken ct) =>
         Read("purch.usp_SupplierInvoiceTrade_Ensure", new { CompanyId = companyId, InvoiceId = invoiceId, UserId = userId }, ct);
+
+    public Task FollowAsync(int companyId, long invoiceId, int oldPartnerId, DateOnly oldDocumentDate, IReadOnlyList<InvoiceKeptLine> lines, int userId, CancellationToken ct) =>
+        session.Connection.ExecuteAsync(session.Proc("purch.usp_SupplierInvoiceTrade_Follow", new
+        {
+            CompanyId = companyId, InvoiceId = invoiceId, OldPartnerId = oldPartnerId, OldDocumentDate = oldDocumentDate, Lines = JsonSerializer.Serialize(lines), UserId = userId,
+        }, ct));
 
     public Task<InvoiceTradeDto?> GetAsync(int companyId, long invoiceId, CancellationToken ct) =>
         Read("purch.usp_SupplierInvoiceTrade_Get", new { CompanyId = companyId, InvoiceId = invoiceId }, ct);

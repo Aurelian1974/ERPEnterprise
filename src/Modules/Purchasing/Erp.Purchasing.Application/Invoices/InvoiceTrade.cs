@@ -47,12 +47,18 @@ public sealed record InvoiceLineTradeInput(long LineId, string? OriginCountryCod
 public sealed record InvoiceTradeSave(string? Incoterm, string? IncotermPlace, string? TransportModeCode, string? TransactionNatureCode, string? ContainerOrVehicleNo,
     string? DispatchCountryCode, DateOnly? SupplyDate, IReadOnlyList<InvoiceLineTradeInput> Lines);
 
+/// <summary>O linie pastrata la modificarea ciornei: numarul de acum, cel dinainte si cantitatea de baza dinainte.</summary>
+public sealed record InvoiceKeptLine(short LineNumber, short OldLineNumber, decimal OldQtyBase);
+
 public sealed record ViesPartner(int PartnerId, string CountryCode, bool IsEu, string? FiscalCode);
 
 public interface IInvoiceTradeStore
 {
     /// <summary>Propune datele lipsa (din comanda, din conditiile furnizorului, din articole), fara sa le schimbe pe cele existente; intoarce datele.</summary>
     Task<InvoiceTradeDto?> EnsureAsync(int companyId, long invoiceId, int userId, CancellationToken ct);
+
+    /// <summary>Datele existente, dupa modificarea ciornei: urmeaza furnizorul, data si liniile ei.</summary>
+    Task FollowAsync(int companyId, long invoiceId, int oldPartnerId, DateOnly oldDocumentDate, IReadOnlyList<InvoiceKeptLine> lines, int userId, CancellationToken ct);
 
     Task<InvoiceTradeDto?> GetAsync(int companyId, long invoiceId, CancellationToken ct);
 
@@ -83,6 +89,26 @@ public static class InvoiceTradeErrorCodes
 /// </summary>
 public sealed class InvoiceTradeService(IInvoiceTradeStore store, IViesClient vies, IPurchaseSettingsProvider settings, ICurrentContext context, TimeProvider time)
 {
+    /// <summary>
+    /// Dupa modificarea ciornei, inainte de <see cref="EnsureAsync"/>: datele ei urmeaza furnizorul, data facturii si liniile (R315). Fara ele, factura s-ar valida cu
+    /// verificarea VIES a altui furnizor, iar DVI-ul ar lua masele cantitatilor vechi.
+    /// </summary>
+    public Task FollowAsync(long invoiceId, SupplierInvoiceDetail before, IReadOnlyList<SupplierInvoiceLineInput> lines, IReadOnlyList<InvoiceLineSave> saved,
+        CancellationToken ct)
+    {
+        var old = before.Lines.ToDictionary(l => l.Id);
+        var kept = new List<InvoiceKeptLine>();
+        for (var i = 0; i < lines.Count; i++)
+        {
+            if (lines[i].Id is { } id && old.TryGetValue(id, out var line))
+            {
+                kept.Add(new InvoiceKeptLine(saved[i].LineNumber, line.LineNumber, line.QtyBase));
+            }
+        }
+
+        return store.FollowAsync(context.CompanyId, invoiceId, before.Header.PartnerId, before.Header.DocumentDate, kept, context.UserId, ct);
+    }
+
     public async Task<InvoiceTradeDto?> EnsureAsync(long invoiceId, int partnerId, CancellationToken ct)
     {
         var partner = await store.GetViesPartnerAsync(partnerId, ct).ConfigureAwait(false);

@@ -172,7 +172,8 @@ export function useFormSave<I extends FieldValues, O>(
     setError(message);
     notify(message ?? t('common.notSaved'), 'error');
   };
-  const send = async <R>(work: () => Promise<R>, onDone: (saved: R) => void): Promise<R | undefined> => {
+  /** `message`: textul reușitei când spune mai mult decât „Salvat” (avertizările serverului). */
+  const send = async <R>(work: () => Promise<R>, onDone: (saved: R) => void, message?: (saved: R) => string): Promise<R | undefined> => {
     let saved: R | undefined;
     const done = await run(
       async () => {
@@ -184,7 +185,7 @@ export function useFormSave<I extends FieldValues, O>(
           return false;
         }
       },
-      'common.saved',
+      message ?? 'common.saved',
       onDone,
     );
     return done === true ? saved : undefined;

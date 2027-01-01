@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Erp.Core.Contracts;
 using Erp.Finance.Application.Settlement;
 using Erp.Finance.Contracts.Settlement;
 using Erp.Finance.Infrastructure.Events;
@@ -41,6 +42,14 @@ public abstract class InvoiceAccountingTestBase(PurchasingDatabase database) : R
             [CountedLine(draft.Lines[0], qty, "Primit în plus")], h.RowVersion));
         await Send(new ValidateGoodsReceipt(h.Id));
         return await Send(new GetGoodsReceipt(h.Id));
+    }
+
+    /// <summary>Unificarea furnizorilor: cel unit devine inactiv, iar consumatorul Achizițiilor îi mută numai documentele deschise.</summary>
+    protected async Task Merge(int kept, int merged)
+    {
+        await Execute("UPDATE core.Partner SET IsActive = 0, MergedIntoId = @kept WHERE Id = @merged", new { kept, merged });
+        await InTransaction(services => ActivatorUtilities.CreateInstance<Infrastructure.Events.MergePartnerPurchasing>(services)
+            .HandleAsync(new PartenerUnificat(kept, merged) { CompanyId = Database.CompanyId, MergedBy = 1 }, Ct));
     }
 
     protected async Task<(int Item, int Uom)> ServiceItem()

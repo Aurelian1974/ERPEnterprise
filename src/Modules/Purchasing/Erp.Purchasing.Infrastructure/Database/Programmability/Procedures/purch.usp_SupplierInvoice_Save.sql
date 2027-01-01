@@ -44,6 +44,7 @@ BEGIN
     -- @AdvanceOrderId: comanda facturii de avans (A5.3, 4.9; doar la creare); linia de regularizare poarta AdvanceInvoiceId (factura de avans a firmei, 53016).
     -- @Splits = JSON {LineNumber, CostCenterId, ProjectId, Pct, Amount, AmountRon} (A5.2, repartizarea liniilor; sumele le verifica handlerul, 53408). Potrivirile ciornei
     -- se sterg odata cu liniile (handlerul le recalculeaza dupa salvare).
+    -- Ciorna modificata dupa decizia aprobatorului isi pierde aprobarea (ApprovalStatus = 0 nu e ceruta): decizia era pe continutul dinainte (A5 4.5; ca la comanda, A3).
     -- @CreditReason: motivul notei de credit din factura (A5 4.11): 1 = facturat in plus, 2 = se refactureaza (pe linii venite din NIR, R210), 3 = reducere de pret
     -- (R212); NULL la celelalte documente si la nota fara linii din NIR. Regulile motivului (cand e obligatoriu, limitele pe cantitate) sunt ale handlerului; aici numai valoarea: 53423.
     -- Cifrele: @DocKind 1 = factura, 2 = factura de avans, 3 = nota de credit / storno; @EInvoiceStatus 0 = furnizor scutit de e-Factura, 4 = primita din SPV,
@@ -166,7 +167,7 @@ BEGIN
             IsReverseCharge = @ReverseCharge, EInvoiceStatus = @EInvoiceStatus, EInvoiceIndexNo = NULLIF(LTRIM(RTRIM(@EInvoiceIndexNo)), N''), NetAmount = @NetAmount,
             VatAmount = @VatAmount, TotalAmount = @Total, NetAmountRon = @NetAmountRon, VatAmountRon = @VatAmountRon, TotalAmountRon = @TotalRon,
             SupplierTotalAmount = @SupplierTotalAmount, CostCenterId = @CostCenterId, ProjectId = @ProjectId, WarehouseId = @WarehouseId, Notes = @Notes,
-            CreditReason = @CreditReason, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @ActorId
+            CreditReason = @CreditReason, ApprovalStatus = 0, RequiredApprovalLevel = NULL, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @ActorId
         WHERE Id = @Id;
         DELETE s FROM purch.SupplierInvoiceLineSplit AS s JOIN purch.SupplierInvoiceLine AS l ON l.Id = s.LineId WHERE l.InvoiceId = @Id;
         DELETE m FROM purch.SupplierInvoiceMatch AS m JOIN purch.SupplierInvoiceLine AS l ON l.Id = m.LineId WHERE l.InvoiceId = @Id;

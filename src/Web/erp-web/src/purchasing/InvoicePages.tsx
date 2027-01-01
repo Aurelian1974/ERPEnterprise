@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { withShownRows } from '../api/problem';
 import { useCurrentUser } from '../api/session';
@@ -20,6 +20,7 @@ import { DocumentTrailPanel } from './DocumentTrailPanel';
 import { InvoiceTradePanel } from './ImportPages';
 import { InboxLines } from './InboxLines';
 import { InvoiceReceiptPanel, useInvoiceReceipt } from './InvoiceReceiptPanel';
+import { isEditableInvoice, totalDiffers } from './invoiceForm';
 import { moneyText } from './ordersApi';
 import { priceText, qtyText } from './pricesApi';
 import { problemText } from './purchasingApi';
@@ -308,6 +309,7 @@ export function InvoicesPage() {
   const [search, setSearch] = useState('');
   const debounced = useDebounced(search);
   const status = VIEWS.find((v) => v.key === view)?.status;
+  const canEdit = useCurrentUser().data?.permissions.includes('Purch.Invoice.Edit') === true;
   const paging = useListPage(JSON.stringify([view, blockedOnly, debounced]));
   const invoices = useInvoices({ status, blockedOnly, search: debounced, page: paging.page });
   const empty = settleList(invoices, paging, PAGE_SIZE);
@@ -327,6 +329,11 @@ export function InvoicesPage() {
           <Link className="btn" to="/achizitii/facturi/inbox">
             {t('menu.inbox.purch')}
           </Link>
+          {canEdit && (
+            <Link className="btn primary" to="/achizitii/facturi/nou">
+              + {t('purch.invoice.edit.new')}
+            </Link>
+          )}
         </div>
       </div>
       <section className="card">
@@ -410,11 +417,8 @@ export function InvoicesPage() {
   );
 }
 
-/**
- * Fișa facturii de furnizor (A5, ecranele a5-06, a5-02, a5-04): antetul cu furnizorul, numărul furnizorului, datele, e-Factura și tranzacția; liniile cu sursa și rezultatul
- * potrivirii, cu decizia pe diferențe; TVA-ul pe cote și scadențele; validarea, aprobarea, blocarea la plată, stornarea internă și drumul documentului.
- */
-export function InvoicePage() {
+/** Factura din adresa paginii, citită; cât nu e (adresă greșită, citire, eroare) pagina o spune. */
+export function InvoiceScreen({ children }: { readonly children: (invoice: InvoiceDetail) => ReactNode }) {
   const { id } = useParams();
   const invoiceId = Number(id);
   const valid = Number.isInteger(invoiceId) && invoiceId > 0;
@@ -437,7 +441,15 @@ export function InvoicePage() {
         )}
       </div>
     );
-  return <InvoiceBody key={detail.data.header.id} invoice={detail.data} />;
+  return children(detail.data);
+}
+
+/**
+ * Fișa facturii de furnizor (A5, ecranele a5-06, a5-02, a5-04): antetul cu furnizorul, numărul furnizorului, datele, e-Factura și tranzacția; liniile cu sursa și rezultatul
+ * potrivirii, cu decizia pe diferențe; TVA-ul pe cote și scadențele; validarea, aprobarea, blocarea la plată, stornarea internă și drumul documentului.
+ */
+export function InvoicePage() {
+  return <InvoiceScreen>{(invoice) => <InvoiceBody key={invoice.header.id} invoice={invoice} />}</InvoiceScreen>;
 }
 
 /** Celelalte documente ale reducerilor de preț (R212): pe factură, notele care o reduc; pe nota de reducere, facturile reduse. */
@@ -600,8 +612,18 @@ function InvoiceBody({ invoice }: { readonly invoice: InvoiceDetail }) {
           </p>
         )}
         {awaitsValidation && !canValidate && <p className="muted small">{t('purch.invoice.receipt.needsRight')}</p>}
+        {draft && totalDiffers(h.supplierTotalAmount, h.totalAmount) && (
+          <p className="banner warn">
+            {t('purch.invoice.controlDiffers', { control: moneyText(h.supplierTotalAmount ?? '0'), total: moneyText(h.totalAmount), currency: h.currencyCode })}
+          </p>
+        )}
         <ErrorBanner message={error} />
         <div className="actions">
+          {can('Purch.Invoice.Edit') && isEditableInvoice(invoice) && (
+            <Link className="btn" to={`/achizitii/facturi/${h.id}/modifica`}>
+              {t('purch.order.act.edit')}
+            </Link>
+          )}
           {canValidate && (
             <button type="button" className="btn primary" disabled={busy} onClick={validate}>
               {t('purch.invoice.act.validate')}
@@ -719,6 +741,16 @@ function InvoiceBody({ invoice }: { readonly invoice: InvoiceDetail }) {
                   <td>{l.lineNumber}</td>
                   <td>
                     <strong>{l.variantCode}</strong> {l.variantName}
+                    {(l.costCenterCode ?? l.projectCode) != null && (
+                      <div className="muted small">
+                        {[
+                          l.costCenterCode == null ? '' : `${t('purch.cat.rule.costCenter')} ${l.costCenterCode}`,
+                          l.projectCode == null ? '' : `${t('purch.cat.rule.project')} ${l.projectCode}`,
+                        ]
+                          .filter((x) => x !== '')
+                          .join(' · ')}
+                      </div>
+                    )}
                     {l.costAdjustmentRon !== null && l.costAdjustmentRon !== undefined && (
                       <div className="muted small">
                         {t(l.nonStockAssetKind ? 'purch.invoice.credit.assetRest' : 'purch.invoice.credit.costAdjustment', {

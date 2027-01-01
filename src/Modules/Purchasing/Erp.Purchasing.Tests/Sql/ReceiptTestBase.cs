@@ -100,6 +100,16 @@ public abstract class ReceiptTestBase(PurchasingDatabase database) : PurchasingT
         return result;
     }
 
+    /// <summary>Unificarea articolelor, după variantele lor: cel unit devine inactiv, iar consumatorul Achizițiilor îi mută numai documentele deschise.</summary>
+    protected async Task MergeItems(int keptVariant, int mergedVariant)
+    {
+        Task<int> ItemOf(int variant) => Query<int>("SELECT ItemId FROM core.ItemVariant WHERE Id = @variant", new { variant });
+        var (kept, merged) = (await ItemOf(keptVariant), await ItemOf(mergedVariant));
+        await Execute("UPDATE core.Item SET IsActive = 0, MergedIntoId = @kept WHERE Id = @merged", new { kept, merged });
+        await InTransaction(services => ActivatorUtilities.CreateInstance<Infrastructure.Events.MergeItemPurchasing>(services)
+            .HandleAsync(new ArticolUnificat(kept, merged) { MergedBy = 1 }, Ct));
+    }
+
     protected async Task Execute(string sql, object? parameters = null)
     {
         await using var connection = new SqlConnection(Database.ConnectionString);

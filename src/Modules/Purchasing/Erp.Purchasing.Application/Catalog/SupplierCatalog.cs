@@ -113,9 +113,12 @@ public sealed record SetSupplierItemActive(int Id, bool IsActive) : ICommand<boo
 [RequiresPermission(PurchasingPermissions.SupplierTermsView)]
 public sealed record GetMatchRules(int PartnerId) : IQuery<IReadOnlyList<MatchRuleDto>>;
 
-/// <summary>Centrele de cost si proiectele valabile azi in firma curenta, pentru cine scrie regulile (lista din Nucleu cere dreptul de administrare a dimensiunilor).</summary>
+/// <summary>
+/// Centrele de cost si proiectele valabile azi in firma curenta, pentru cine scrie regulile sau facturile (lista din Nucleu cere dreptul de administrare a dimensiunilor).
+/// Cere Purch.SupplierItem.Manage sau Purch.Invoice.Edit, verificat in handler.
+/// </summary>
 [Module(PurchasingModule.Code)]
-[RequiresPermission(PurchasingPermissions.SupplierItemManage)]
+[AuthenticatedUser]
 public sealed record GetCostTargets : IQuery<IReadOnlyList<CostTargetDto>>;
 
 /// <summary>Salveaza o regula de potrivire pe denumire; tiparul are * pentru orice text (53007 pentru tipar gol sau fara text fix).</summary>
@@ -240,7 +243,9 @@ internal sealed class GetMatchRulesHandler(ISupplierCatalogStore store, ICurrent
 internal sealed class GetCostTargetsHandler(ISupplierCatalogStore store, ICurrentContext context) : IQueryHandler<GetCostTargets, IReadOnlyList<CostTargetDto>>
 {
     public Task<IReadOnlyList<CostTargetDto>> Handle(GetCostTargets request, CancellationToken cancellationToken) =>
-        store.ListCostTargetsAsync(context.CompanyId, cancellationToken);
+        context.HasPermission(PurchasingPermissions.SupplierItemManage) || context.HasPermission(PurchasingPermissions.InvoiceEdit)
+            ? store.ListCostTargetsAsync(context.CompanyId, cancellationToken)
+            : throw new ErpException(ErpErrorKind.Forbidden, "PURCH_COST_TARGETS_FORBIDDEN", "Nu aveți dreptul să vedeți centrele de cost și proiectele firmei.");
 }
 
 internal sealed class SaveMatchRuleHandler(ISupplierCatalogStore store, ICurrentContext context, IAuditScope audit) : ICommandHandler<SaveMatchRule, PurchasingSaved>

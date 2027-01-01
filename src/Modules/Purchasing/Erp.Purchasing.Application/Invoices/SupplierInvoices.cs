@@ -1,3 +1,4 @@
+using System.Globalization;
 using Erp.Core.Contracts;
 using Erp.Purchasing.Application.Import;
 using Erp.Purchasing.Contracts;
@@ -67,7 +68,7 @@ public sealed record SupplierInvoiceLineDto(long Id, short LineNumber, InvoiceLi
     decimal NetAmountRon, int VatRateId, string VatRateCode, decimal VatPercent, string VatOperationType, decimal DeductiblePct, decimal VatAmount, decimal VatAmountRon,
     decimal ReceiptVatAmountRon, int? CostCenterId, int? ProjectId, string? SourceDocumentType, long? SourceDocumentId, long? SourceLineId, string? SourceNumber, string? Notes,
     long? AdvanceInvoiceId = null, byte NonStockAssetKind = 0, string? AssetReleaseReason = null, decimal ReceiptNetAmountRon = 0m, decimal? CostAdjustmentRon = null,
-    int? GoodsWarehouseId = null, bool IsReceivedAfter = false);
+    int? GoodsWarehouseId = null, bool IsReceivedAfter = false, string? CostCenterCode = null, string? ProjectCode = null);
 
 public sealed record InvoiceVatDto(int VatRateId, string VatRateCode, decimal VatPercent, string VatOperationType, decimal BaseAmount, decimal VatCalculated, decimal? VatDocument,
     decimal VatAmount);
@@ -322,7 +323,8 @@ public sealed record GenerateSupplierInvoice(int TransactionTypeId, IReadOnlyLis
 
 /// <summary>
 /// O linie a facturii: existentă (Id, își păstrează sursa) sau nouă, fără sursă (doar pe o tranzacție cu linii manuale). Prețul, reducerea, cota și tipul de operațiune TVA
-/// se corectează la ce scrie pe factura furnizorului; tipul TVA diferit de cel propus cere Purch.Invoice.EditVat (53418).
+/// se corectează la ce scrie pe factura furnizorului; tipul TVA diferit de cel propus cere Purch.Invoice.EditVat (53418). Centrul de cost și proiectul: gol = cel salvat pe linie
+/// sau, pe linia nouă, al facturii; 0 = fără pe linie (la contare le ia pe ale facturii, dacă antetul le are).
 /// </summary>
 public sealed record SupplierInvoiceLineInput(long? Id, int ItemVariantId, int? UomId, decimal Qty, decimal UnitPrice, decimal? DiscountPct, int? VatRateId,
     string? VatOperationType, decimal? DeductiblePct, int? CostCenterId, int? ProjectId, string? Notes, IReadOnlyList<InvoiceSplitInput>? Splits = null,
@@ -337,6 +339,24 @@ public sealed record InvoiceSplitInput(int? CostCenterId, int? ProjectId, decima
 [Audited("Purch.SupplierInvoice.Save")]
 public sealed record SaveSupplierInvoice(long? Id, int? TransactionTypeId, int PartnerId, string? CurrencyCode, InvoiceHeaderInput Header,
     IReadOnlyList<SupplierInvoiceLineInput> Lines, IReadOnlyList<InvoiceVatInput>? Vat, byte[]? RowVersion) : ICommand<SupplierInvoiceSaved>;
+
+/// <summary>
+/// Sumele facturii din formular, înainte de salvare (UI-05), cu aceleași reguli ca la salvare. Liniile sunt cele din <see cref="SaveSupplierInvoice"/>, în ordinea lor.
+/// </summary>
+[Module(PurchasingModule.Code)]
+[RequiresPermission(PurchasingPermissions.InvoiceEdit)]
+public sealed record PreviewSupplierInvoice(long? Id, int PartnerId, string? CurrencyCode, DateOnly DocumentDate, IReadOnlyList<SupplierInvoiceLineInput> Lines,
+    IReadOnlyList<InvoiceVatInput>? Vat) : IQuery<InvoicePreview>;
+
+/// <summary>Valoarea unei linii e obiect, nu zecimală goală, ca să circule ca text (NET-25).</summary>
+public sealed record InvoicePreviewLine(decimal NetAmount);
+
+/// <summary>TVA-ul pe cotă și tip: baza, cel calculat și cel luat în calcul (al furnizorului, când e scris). Cu taxare inversă nu se datorează furnizorului.</summary>
+public sealed record InvoicePreviewVat(int VatRateId, decimal VatPercent, string VatOperationType, decimal BaseAmount, decimal VatCalculated, decimal VatAmount, bool IsReverseCharge);
+
+/// <summary><c>VatAmount</c> și <c>TotalAmount</c> = cele datorate furnizorului: TVA-ul cu taxare inversă nu intră în ele.</summary>
+public sealed record InvoicePreview(IReadOnlyList<InvoicePreviewLine> Lines, IReadOnlyList<InvoicePreviewVat> Vat, string CurrencyCode, decimal NetAmount, decimal VatAmount,
+    decimal TotalAmount);
 
 /// <summary>
 /// Validează factura într-o singură tranzacție (A5 4.8): verificările (furnizor, dublură, total de control, luna deschisă, e-Factura, comanda), numărul din seria FF, legăturile
@@ -464,22 +484,47 @@ internal sealed class GenerateSupplierInvoiceValidator : AbstractValidator<Gener
     }
 }
 
+internal sealed class InvoiceLineInputValidator : AbstractValidator<SupplierInvoiceLineInput>
+{
+    public const string RepeatedLine = "O linie a facturii apare de două ori în cerere.";
+
+    /// <summary>Linia păstrată își duce cu ea sursa, TVA-ul și datele de comerț exterior, deci nu poate fi trimisă pe două rânduri (R315).</summary>
+    public static bool EachOnce(IReadOnlyList<SupplierInvoiceLineInput> lines)
+    {
+        var kept = lines.Where(l => l.Id is not null).Select(l => l.Id).ToList();
+        return kept.Distinct().Count() == kept.Count;
+    }
+
+    public InvoiceLineInputValidator()
+    {
+        RuleFor(x => x.ItemVariantId).GreaterThan(0).WithMessage("Fiecare linie a facturii are o variantă de articol.");
+        RuleFor(x => x.Qty).NotEqual(0m).WithMessage("Cantitatea liniei nu poate fi zero.");
+        RuleFor(x => x.UnitPrice).GreaterThanOrEqualTo(0m).WithMessage("Prețul nu poate fi negativ.");
+        RuleFor(x => x.DiscountPct).InclusiveBetween(0m, 100m).When(x => x.DiscountPct is not null).WithMessage("Reducerea este între 0 și 100%.");
+        RuleFor(x => x.DeductiblePct).InclusiveBetween(0m, 100m).When(x => x.DeductiblePct is not null).WithMessage("Procentul deductibil este între 0 și 100%.");
+        RuleFor(x => x.NonStockAssetKind).InclusiveBetween((byte)0, (byte)2).When(x => x.NonStockAssetKind is not null)
+            .WithMessage("Linia este obișnuită (0), imobilizare (1) sau investiție în curs (2).");
+    }
+}
+
+internal sealed class PreviewSupplierInvoiceValidator : AbstractValidator<PreviewSupplierInvoice>
+{
+    public PreviewSupplierInvoiceValidator()
+    {
+        RuleFor(x => x.Lines).NotEmpty().WithMessage("Factura are cel puțin o linie.");
+        RuleFor(x => x.Lines).Must(InvoiceLineInputValidator.EachOnce).When(x => x.Lines is not null).WithMessage(InvoiceLineInputValidator.RepeatedLine);
+        RuleForEach(x => x.Lines).SetValidator(new InvoiceLineInputValidator());
+    }
+}
+
 internal sealed class SaveSupplierInvoiceValidator : AbstractValidator<SaveSupplierInvoice>
 {
     public SaveSupplierInvoiceValidator()
     {
         RuleFor(x => x.Header).SetValidator(new InvoiceHeaderValidator());
         RuleFor(x => x.Lines).NotEmpty().WithMessage("Factura are cel puțin o linie.");
-        RuleForEach(x => x.Lines).ChildRules(l =>
-        {
-            l.RuleFor(x => x.ItemVariantId).GreaterThan(0).WithMessage("Fiecare linie a facturii are o variantă de articol.");
-            l.RuleFor(x => x.Qty).NotEqual(0m).WithMessage("Cantitatea liniei nu poate fi zero.");
-            l.RuleFor(x => x.UnitPrice).GreaterThanOrEqualTo(0m).WithMessage("Prețul nu poate fi negativ.");
-            l.RuleFor(x => x.DiscountPct).InclusiveBetween(0m, 100m).When(x => x.DiscountPct is not null).WithMessage("Reducerea este între 0 și 100%.");
-            l.RuleFor(x => x.DeductiblePct).InclusiveBetween(0m, 100m).When(x => x.DeductiblePct is not null).WithMessage("Procentul deductibil este între 0 și 100%.");
-            l.RuleFor(x => x.NonStockAssetKind).InclusiveBetween((byte)0, (byte)2).When(x => x.NonStockAssetKind is not null)
-                .WithMessage("Linia este obișnuită (0), imobilizare (1) sau investiție în curs (2).");
-        });
+        RuleFor(x => x.Lines).Must(InvoiceLineInputValidator.EachOnce).When(x => x.Lines is not null).WithMessage(InvoiceLineInputValidator.RepeatedLine);
+        RuleForEach(x => x.Lines).SetValidator(new InvoiceLineInputValidator());
         RuleFor(x => x.RowVersion).NotNull().When(x => x.Id is not null).WithMessage("Lipsește versiunea înregistrării.");
     }
 }
@@ -489,6 +534,17 @@ internal static class InvoiceErrors
     public static ErpException NotFound() => new(ErpErrorKind.NotFound, "PURCH_NOT_FOUND", "Factura nu există.");
 
     public static ErpException Conflict(string code, string message) => new(ErpErrorKind.Conflict, code, message);
+
+    /// <summary>Cantitatea și prețul sunt în limite, dar rezultatul lor nu încape în coloane.</summary>
+    public static ErpException TooLarge(int line) => new ErpValidationException(new Dictionary<string, string[]>(StringComparer.Ordinal)
+    {
+        [string.Create(CultureInfo.InvariantCulture, $"lines[{line - 1}].qty")] = ["Cantitatea sau valoarea liniei este prea mare."],
+    });
+
+    public static ErpException TotalTooLarge() => new ErpValidationException(new Dictionary<string, string[]>(StringComparer.Ordinal)
+    {
+        ["lines"] = ["Valoarea totală a facturii este prea mare."],
+    });
 
     /// <summary>Furnizorul unit cu altul, inactivat sau fără rolul de furnizor nu mai primește facturi; același refuz ca la salvare (53407).</summary>
     public static void RequireActiveSupplier(InvoicePartnerData partner)

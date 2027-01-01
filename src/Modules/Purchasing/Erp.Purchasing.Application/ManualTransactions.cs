@@ -9,6 +9,11 @@ namespace Erp.Purchasing.Application;
 /// </summary>
 public static class ManualTransactions
 {
+    /// <summary>Tranzacția livrată cu un cod anume (FF-EF, FF-REC, NIR-FF), dacă e activă și permisă utilizatorului; altfel 53009.</summary>
+    public static async Task<TransactionTypeDto> ByCodeAsync(ITransactionTypeService transactions, int companyId, string documentType, string code, CancellationToken ct) =>
+        (await transactions.ListForUserAsync(companyId, documentType, ct).ConfigureAwait(false)).FirstOrDefault(t => t.Code == code && t.IsActive)
+        ?? throw new ErpException(ErpErrorKind.Conflict, "PURCH_NO_ACTIVE_TRANSACTION", $"Tranzacția {code} nu este activă sau nu vă este permisă.");
+
     /// <summary>
     /// Tranzactia aleasa, daca e activa in firma, manuala, pe tipul de document si permisa utilizatorului; fara alegere, implicita lui (sau prima manuala
     /// permisa). Nicio tranzactie manuala permisa: 53009.

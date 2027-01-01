@@ -319,10 +319,8 @@ public sealed class InboxRegistration(IEInvoiceInboxStore store, ISupplierInvoic
                 $"Linia {sourced.LineNo} vine din documentul {sourced.SourceNumber}; marfa ei nu se recepționează din factură. Reluați potrivirea și înregistrați factura fără gestiune.");
         }
 
-        var code = warehouseId is null ? "FF-EF" : "FF-REC";
-        var transaction = (await transactions.ListForUserAsync(companyId, PurchaseDocumentTypes.SupplierInvoice, ct).ConfigureAwait(false))
-            .FirstOrDefault(t => t.Code == code && t.IsActive)
-            ?? throw new ErpException(ErpErrorKind.Conflict, "PURCH_NO_ACTIVE_TRANSACTION", $"Tranzacția {code} nu este activă sau nu vă este permisă.");
+        var transaction = await ManualTransactions.ByCodeAsync(transactions, companyId, PurchaseDocumentTypes.SupplierInvoice,
+            warehouseId is null ? "FF-EF" : InvoiceReceiptService.InvoiceTransaction, ct).ConfigureAwait(false);
         var data = await orders.LoadLineDataAsync(companyId, partnerId, [.. item.Lines.Select(l => new OrderItemKey(l.ItemVariantId!.Value, l.UomId)).Distinct()], ct)
             .ConfigureAwait(false);
 
@@ -332,8 +330,8 @@ public sealed class InboxRegistration(IEInvoiceInboxStore store, ISupplierInvoic
         var manual = new List<InvoiceLineDraft>();
         foreach (var line in item.Lines)
         {
-            var info = data.Items.FirstOrDefault(i => i.ItemVariantId == line.ItemVariantId && (line.UomId is null || i.UomId == line.UomId))
-                ?? data.Items.First(i => i.ItemVariantId == line.ItemVariantId);
+            // Datele perechii cerute: același articol poate fi pe două linii, una cu unitatea ei și una fără (R308).
+            var info = data.Items.First(i => i.ItemVariantId == line.ItemVariantId && i.RequestedUomId == line.UomId);
             var factor = info.FactorToBase is { } f and > 0m ? f : 1m;
             // Valoarea liniei e cea scrisă de furnizor, nu cantitatea × prețul scos din ea (R219): 10.000,00 / 30.000 × 30.000 ar da 9.999,99 la rotunjirea spre zero.
             // Cota și tipul de operațiune sunt cele din XML, și pe linia cu sursă (R303).

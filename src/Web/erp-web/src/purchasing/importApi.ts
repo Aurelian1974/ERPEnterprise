@@ -193,7 +193,9 @@ export function useInvoiceTrade(invoiceId: number | undefined) {
   return useQuery({
     queryKey: importKeys.trade(invoiceId ?? 0),
     enabled: invoiceId !== undefined,
-    queryFn: async ({ signal }) => (await api.GET('/api/purchasing/invoices/{id}/trade', { params: { path: { id: invoiceId ?? 0 } }, signal })).data ?? null,
+    // `null`: factura nu are date de comerț exterior (furnizorul din România).
+    queryFn: async ({ signal }): Promise<InvoiceTrade | null> =>
+      unwrap(await api.GET('/api/purchasing/invoices/{id}/trade', { params: { path: { id: invoiceId ?? 0 } }, signal })),
   });
 }
 

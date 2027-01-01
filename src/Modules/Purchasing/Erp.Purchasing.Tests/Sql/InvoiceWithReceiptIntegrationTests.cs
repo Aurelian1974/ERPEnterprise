@@ -10,7 +10,6 @@ using Erp.Purchasing.Application.Orders;
 using Erp.Purchasing.Application.Receipts;
 using Erp.Purchasing.Contracts;
 using Microsoft.Data.SqlClient;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Erp.Purchasing.Tests.Sql;
 
@@ -61,14 +60,6 @@ public sealed class InvoiceWithReceiptIntegrationTests : InvoiceAccountingTestBa
         var imported = await Send(new ImportEInvoices($"{Random.Shared.NextInt64(4_000_000_000, 4_999_999_999)}.xml", Convert.ToBase64String(Encoding.UTF8.GetBytes(xml))));
         var item = await Send(new GetInboxItem(Assert.Single(imported.Created)));
         return item.Header.Status == InboxStatus.Registered ? item : await Send(new MatchInboxLines(item.Header.Id, [item.Lines[0].Id], variant, null, false, null, null));
-    }
-
-    /// <summary>Unificarea furnizorilor: cel unit devine inactiv, iar consumatorul Achizițiilor îi mută numai documentele deschise.</summary>
-    private async Task Merge(int kept, int merged)
-    {
-        await Execute("UPDATE core.Partner SET IsActive = 0, MergedIntoId = @kept WHERE Id = @merged", new { kept, merged });
-        await InTransaction(services => ActivatorUtilities.CreateInstance<Erp.Purchasing.Infrastructure.Events.MergePartnerPurchasing>(services)
-            .HandleAsync(new PartenerUnificat(kept, merged) { CompanyId = Database.CompanyId, MergedBy = 1 }, Ct));
     }
 
     /// <summary>Soldurile notelor facturii și ale NIR-ului ei, cu TVA-ul NIR-ului rămas nefacturat, fără conturile închise.</summary>
@@ -457,6 +448,40 @@ public sealed class InvoiceWithReceiptIntegrationTests : InvoiceAccountingTestBa
         Assert.Equal("PURCH_INVALID_DATA", (await Refused(() => Registered(item, warehouse))).Code);
         var invoice = await Registered(item, null);
         Assert.Equal((kept, order.Header.Id), (invoice.Header.PartnerId, Assert.Single(invoice.Lines).SourceDocumentId));
+    }
+
+    /// <summary>Comanda închisă rămâne și pe articolul unit: e-Factura pe cel păstrat, care o citează, o are ca sursă, numai cu aceeași unitate de bază (SP-24).</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("Criteriu", "R315")]
+    public async Task A_closed_order_of_an_article_merged_since_then_is_the_source_of_the_invoice_that_names_it(bool otherBaseUnit)
+    {
+        var (warehouse, supplier) = (await NewWarehouse(), await NewSupplier());
+        var ((merged, uom), (kept, _)) = (await NewStockItem(), await NewStockItem());
+        var order = await SentOrder(supplier, warehouse, OrderLine(merged, uom, 10m, 8m));
+        await Send(new ClosePurchaseOrderLine(order.Header.Id, null, "Restul nu mai vine"));
+        if (otherBaseUnit)
+        {
+            await Execute("UPDATE i SET BaseUomId = (SELECT MIN(Id) FROM core.UnitOfMeasure WHERE Id <> @uom) FROM core.Item AS i JOIN core.ItemVariant AS v ON v.ItemId = i.Id WHERE v.Id = @merged",
+                new { uom, merged });
+        }
+
+        await MergeItems(kept, merged);
+        Assert.Equal(merged, await Query<int>("SELECT ItemVariantId FROM purch.PurchaseOrderLine WHERE Id = @Id", new { order.Lines[0].Id }));
+
+        var item = await ImportedFrom(supplier, Unique("FR "), kept, order.Header.Number);
+        var line = Assert.Single(item.Lines);
+        Assert.Equal((kept, otherBaseUnit), (line.ItemVariantId!.Value, item.CanReceive));
+        if (otherBaseUnit)
+        {
+            Assert.Null(line.SourceLineId);
+            return;
+        }
+
+        Assert.Equal((PurchaseDocumentTypes.PurchaseOrder, order.Lines[0].Id), (line.SourceLineType, line.SourceLineId!.Value));
+        var invoiced = Assert.Single((await Registered(item, null)).Lines);
+        Assert.Equal((order.Lines[0].Id, 10m, 80m), (invoiced.SourceLineId!.Value, invoiced.QtyBase, invoiced.NetAmount));
     }
 
     [Fact]

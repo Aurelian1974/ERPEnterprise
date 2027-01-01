@@ -144,6 +144,228 @@ public sealed class EInvoiceInboxIntegrationTests : ReceiptTestBase, IClassFixtu
         Assert.Equal(h.SupplierTotalAmount, (await Send(new GetSupplierInvoice(id))).Header.TotalAmount);
     }, rounding);
 
+    /// <summary>100 de bucăți facturate ca 8,333 cutii de 12: restul de 0,004 bucăți e rotunjirea unității furnizorului, deci NIR-ul nu se mai propune (R315).</summary>
+    [Fact]
+    [Trait("Criteriu", "R315")]
+    public async Task A_receipt_left_with_only_the_rounding_of_the_supplier_unit_is_not_proposed_again()
+    {
+        var supplier = await NewSupplier();
+        var fiscal = await FiscalCode(supplier);
+        var (variant, piece) = await NewStockItem();
+        var box = await UnitOf(variant, piece, 12);
+        var code = Unique("IC-RT-");
+        await Send(new SaveSupplierItem(null, supplier, variant, false, code, "Marfă la cutie", null, box, null, null, null, true, null, 1, true, null));
+        var receipt = await ReceiptFrom(await SentOrder(supplier, await NewWarehouse(), OrderLine(variant, piece, 100m, 10m)), 0, 100m);
+        var vatPct = await Query<decimal>("SELECT [Percent] FROM core.VatRate WHERE Id = @Id", new { Id = receipt.Lines[0].VatRateId });
+        async Task<InboxItemDetail> Received() => await Send(new GetInboxItem(Assert.Single(
+            (await Send(Upload(Xml(Unique("IC "), fiscal, vatPct, (code, "Marfă la cutie", 8.333m, 120m))))).Created)));
+
+        var first = await Received();
+        Assert.Equal(receipt.Header.Id, first.Lines.Single().SourceDocumentId);
+        var invoice = await Send(new RegisterInboxItem(first.Header.Id));
+        Assert.Equal(99.996m, (await Send(new GetSupplierInvoice(invoice.Id))).Lines.Single().QtyBase);
+
+        var second = (await Received()).Lines.Single();
+        Assert.Equal((variant, null), (second.ItemVariantId!.Value, second.SourceDocumentId));
+    }
+
+    /// <summary>
+    /// Marfa primită pe un articol unit apoi cu cel din catalog e aceeași marfă (SP-24): NIR-ul ei e sursa liniei, deci factura o închide și nu o aduce a doua oară în stoc.
+    /// Cu altă unitate de bază cantitatea nu se poate prelua, deci NIR-ul nu se propune.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("Criteriu", "R315")]
+    public async Task A_receipt_of_an_item_merged_since_is_the_source_of_the_line(bool otherBaseUnit)
+    {
+        var supplier = await NewSupplier();
+        var fiscal = await FiscalCode(supplier);
+        var ((merged, uom), (kept, keptUom)) = (await NewStockItem(), await NewStockItem());
+        var receipt = await ReceiptFrom(await SentOrder(supplier, await NewWarehouse(), OrderLine(merged, uom, 10m, 8m)), 0, 10m);
+        if (otherBaseUnit)
+        {
+            await Execute("UPDATE i SET BaseUomId = (SELECT MIN(Id) FROM core.UnitOfMeasure WHERE Id <> @uom) FROM core.Item AS i JOIN core.ItemVariant AS v ON v.ItemId = i.Id WHERE v.Id = @merged",
+                new { uom, merged });
+        }
+
+        await MergeItems(kept, merged);
+        var code = Unique("IC-UN-");
+        await Send(new SaveSupplierItem(null, supplier, kept, false, code, "Marfă unită", null, keptUom, null, null, null, true, null, 1, true, null));
+        var vatPct = await Query<decimal>("SELECT [Percent] FROM core.VatRate WHERE Id = @Id", new { Id = receipt.Lines[0].VatRateId });
+        var item = await Send(new GetInboxItem(Assert.Single((await Send(Upload(Xml(Unique("IC "), fiscal, vatPct, (code, "Marfă unită", 10m, 8m))))).Created)));
+        var line = item.Lines.Single();
+        Assert.Equal((kept, otherBaseUnit ? null : receipt.Lines[0].Id), (line.ItemVariantId!.Value, line.SourceLineId));
+        if (otherBaseUnit)
+        {
+            return;
+        }
+
+        var invoice = await Send(new RegisterInboxItem(item.Header.Id));
+        await Send(new ValidateSupplierInvoice(invoice.Id));
+        var invoiced = (await Send(new GetSupplierInvoice(invoice.Id))).Lines.Single();
+        Assert.Equal((receipt.Lines[0].Id, 10m, 80m), (invoiced.SourceLineId!.Value, invoiced.QtyBase, invoiced.NetAmount));
+    }
+
+    /// <summary>NIR-ul scris de mână, cu avizul dat, validat.</summary>
+    private async Task<GoodsReceiptDetail> ReceivedWith(string deliveryNote, int supplier, int warehouse, params (int Variant, int Uom, decimal Qty)[] goods)
+    {
+        var saved = await Send(new SaveGoodsReceipt(null, await TransactionId("NIR-MAN"), supplier, null, warehouse, Today, null, SupplierDocKind.DeliveryNote, deliveryNote, Today, null,
+            [.. goods.Select(g => new GoodsReceiptLineInput(null, g.Variant, g.Uom, g.Qty, 0m, 8m, null, null, null, null, false, null, null, null))], null));
+        await Send(new ValidateGoodsReceipt(saved.Id));
+        return await Send(new GetGoodsReceipt(saved.Id));
+    }
+
+    /// <summary>NIR-ul cu exact cantitatea facturată trece înaintea celui mai nou, și când factura e în cutii, iar NIR-ul în bucăți.</summary>
+    [Fact]
+    [Trait("Criteriu", "R315")]
+    public async Task The_receipt_with_the_invoiced_quantity_goes_before_the_newest_one_in_any_unit()
+    {
+        var (supplier, warehouse) = (await NewSupplier(), await NewWarehouse());
+        var (variant, piece) = await NewStockItem();
+        var box = await BoxOf12(variant, piece);
+        var exact = await ReceivedWith(Unique("AV "), supplier, warehouse, (variant, piece, 12m));
+        await ReceivedWith(Unique("AV "), supplier, warehouse, (variant, piece, 5m));
+        var code = Unique("IC-C-");
+        await Send(new SaveSupplierItem(null, supplier, variant, false, code, "Marfă la cutie", null, box, null, null, null, true, null, 1, true, null));
+
+        var item = await Send(new GetInboxItem(Assert.Single((await Send(Upload(Xml(Unique("IC "), await FiscalCode(supplier), 21m, (code, "Marfă la cutie", 1m, 96m))))).Created)));
+        Assert.Equal(exact.Lines[0].Id, Assert.Single(item.Lines).SourceLineId);
+    }
+
+    /// <summary>
+    /// NIR-ul cu avizul citat, respectiv comanda citată, are și articolul păstrat, și pe cel unit cu el: linia facturii ia linia cu cantitatea ei, iar la cantități egale pe cea
+    /// cu varianta exactă. Cantitățile se compară în unitatea de bază: o cutie de 12 facturată e linia de 12 bucăți, nu cea de 5.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("Criteriu", "R315")]
+    public async Task Merged_items_on_the_cited_document_are_taken_by_quantity_and_then_by_the_exact_item(bool byOrder)
+    {
+        var (supplier, warehouse) = (await NewSupplier(), await NewWarehouse());
+        var ((boxed, piece), (keptBoxed, _)) = (await NewStockItem(), await NewStockItem());
+        var ((equal, _), (keptEqual, _)) = (await NewStockItem(), await NewStockItem());
+        var ((mixed, _), (keptMixed, _)) = (await NewStockItem(), await NewStockItem());
+        await BoxOf12(boxed, piece);
+        await BoxOf12(keptMixed, piece);
+        var box = await BoxOf12(keptBoxed, piece);
+        (int Variant, int Uom, decimal Qty)[] goods = [(boxed, box, 10m), (keptBoxed, box, 5m), (equal, piece, 7m), (keptEqual, piece, 7m), (mixed, piece, 12m), (keptMixed, piece, 5m)];
+        var cited = Unique("AV ");
+        long?[] sources;
+        if (byOrder)
+        {
+            var order = await SentOrder(supplier, warehouse, [.. goods.Select(g => OrderLine(g.Variant, g.Uom, g.Qty, 8m))]);
+            (cited, sources) = (order.Header.Number!, [.. order.Lines.Select(l => (long?)l.Id)]);
+        }
+        else
+        {
+            sources = [.. (await ReceivedWith(cited, supplier, warehouse, goods)).Lines.Select(l => (long?)l.Id)];
+        }
+
+        var codes = new List<string>();
+        foreach (var (kept, merged, uom) in new[] { (keptBoxed, boxed, box), (keptEqual, equal, piece), (keptMixed, mixed, box) })
+        {
+            await MergeItems(kept, merged);
+            codes.Add(Unique("IC-U-"));
+            await Send(new SaveSupplierItem(null, supplier, kept, false, codes[^1], "Marfă", null, uom, null, null, null, true, null, 1, true, null));
+        }
+
+        var xml = EInvoiceXml.Invoice(Unique("IC "), await FiscalCode(supplier), Today,
+            [new(codes[0], "Marfă", 10m, 8m, 21m), new(codes[0], "Marfă", 5m, 8m, 21m), new(codes[1], "Marfă", 7m, 8m, 21m), new(codes[2], "Marfă", 1m, 8m, 21m)], order: byOrder ? cited : null, despatch: byOrder ? null : cited);
+
+        var item = await Send(new GetInboxItem(Assert.Single((await Send(Upload(xml))).Created)));
+        Assert.Equal([sources[0], sources[1], sources[3], sources[4]], item.Lines.Select(l => l.SourceLineId));
+    }
+
+    /// <summary>
+    /// Linia facturii fără nicio linie cu cantitatea ei nu o ia pe cea care se potrivește exact cu altă linie. Avizul citat trece înaintea altui NIR, și cu altă cantitate, dar
+    /// cantitatea diferită o ia întâi linia care nu are pereche exactă pe alt NIR. <paramref name="sources"/> = cantitatea sursei fiecărei linii.
+    /// </summary>
+    [Theory]
+    [InlineData("aviz", new[] { 8, 10 }, new int[0], new[] { 12, 10 }, new[] { 8, 10 })]
+    [InlineData("aviz pe două NIR-uri", new[] { 10, 8 }, new int[0], new[] { 12, 10 }, new[] { 8, 10 })]
+    [InlineData("comandă", new[] { 8, 10 }, new int[0], new[] { 12, 10 }, new[] { 8, 10 })]
+    [InlineData("nimic", new int[0], new[] { 8, 10 }, new[] { 12, 10 }, new[] { 8, 10 })]
+    [InlineData("aviz", new[] { 8 }, new[] { 10 }, new[] { 12, 10 }, new[] { 8, 10 })]
+    [InlineData("aviz", new[] { 8 }, new[] { 10 }, new[] { 10, 12 }, new[] { 10, 8 })]
+    [InlineData("aviz", new[] { 8 }, new[] { 10 }, new[] { 10 }, new[] { 8 })]
+    [InlineData("aviz", new[] { 12 }, new[] { 8, 10 }, new[] { 8, 8, 10 }, new[] { 8, 12, 10 })]
+    [InlineData("aviz", new[] { 10, 7 }, new[] { 20 }, new[] { 10, 10, 20 }, new[] { 10, 7, 20 })]
+    [Trait("Criteriu", "R315")]
+    public async Task A_line_without_its_quantity_leaves_the_exact_source_to_the_line_that_has_it(string cites, int[] cited, int[] others, int[] invoiced, int[] sources)
+    {
+        var (supplier, warehouse) = (await NewSupplier(), await NewWarehouse());
+        var (variant, piece) = await NewStockItem();
+        var number = Unique("AV ");
+        var quantities = new Dictionary<long, int>();
+        if (cites == "comandă")
+        {
+            var order = await SentOrder(supplier, warehouse, [.. cited.Select(q => OrderLine(variant, piece, q, 8m))]);
+            number = order.Header.Number!;
+            order.Lines.ToList().ForEach(l => quantities.Add(l.Id, (int)l.Qty));
+        }
+        else
+        {
+            var receipts = cites == "aviz" && cited.Length > 0 ? [cited] : cited.Select(q => new[] { q }).ToArray();
+            foreach (var (note, goods) in receipts.Select(r => (number, r)).Concat(others.Select(q => (Unique("AV "), new[] { q }))))
+            {
+                var received = await ReceivedWith(note, supplier, warehouse, [.. goods.Select(q => (variant, piece, (decimal)q))]);
+                received.Lines.ToList().ForEach(l => quantities.Add(l.Id, (int)l.AcceptedQtyBase));
+            }
+        }
+
+        var code = Unique("IC-P-");
+        await Send(new SaveSupplierItem(null, supplier, variant, false, code, "Marfă", null, piece, null, null, null, true, null, 1, true, null));
+        var xml = EInvoiceXml.Invoice(Unique("IC "), await FiscalCode(supplier), Today, [.. invoiced.Select(q => new EInvoiceXmlLine(code, "Marfă", q, 8m, 21m))],
+            order: cites == "comandă" ? number : null, despatch: cites.StartsWith("aviz", StringComparison.Ordinal) ? number : null);
+
+        var item = await Send(new GetInboxItem(Assert.Single((await Send(Upload(xml))).Created)));
+        Assert.Equal(sources, item.Lines.Select(l => quantities[l.SourceLineId!.Value]));
+    }
+
+    /// <summary>
+    /// Unitatea de pe XML necunoscută rămâne goală pe linia prinsă de o regulă: sursa se alege cu UM-ul implicit de cumpărare, cel cu care se și înregistrează (din catalogul
+    /// furnizorului, altfel al articolului), iar linia aceluiași articol cu unitatea cunoscută își păstrează unitatea ei.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    [Trait("Criteriu", "R315")]
+    public async Task A_line_without_a_unit_is_compared_in_the_unit_it_is_registered_in(bool fromCatalog)
+    {
+        var (supplier, warehouse) = (await NewSupplier(), await NewWarehouse());
+        var (variant, piece) = await NewStockItem();
+        var box = await BoxOf12(variant, piece);
+        if (fromCatalog)
+        {
+            await Send(new SaveSupplierItem(null, supplier, variant, false, Unique("IC-D-"), "Altă denumire", null, box, null, null, null, true, null, 1, true, null));
+        }
+        else
+        {
+            // Ca la articolul salvat din fișă: numai cutia e excepție, iar unitatea de bază, tot implicită la cumpărare, vine din set; excepția trece înainte.
+            Assert.Equal(2, await Query<int>("""
+                DECLARE @Item int = (SELECT ItemId FROM core.ItemVariant WHERE Id = @variant);
+                DELETE FROM core.ItemUom WHERE ItemId = @Item AND UomId = @piece;
+                UPDATE core.ItemUom SET IsDefaultPurchase = 1 WHERE ItemId = @Item AND UomId = @box;
+                SELECT COUNT(*) FROM core.v_ItemUom WHERE ItemId = @Item AND IsDefaultPurchase = 1;
+                """, new { variant, piece, box }));
+        }
+
+        await Send(new SaveUomMap(null, supplier, "H87", null, piece, null));
+        await Send(new SaveMatchRule(null, supplier, "Ulei vrac*", variant, 100, null, null, true, null));
+        var cited = Unique("AV ");
+        var received = await ReceivedWith(cited, supplier, warehouse, (variant, piece, 10m), (variant, piece, 120m), (variant, piece, 4m));
+        var xml = EInvoiceXml.Invoice(Unique("IC "), await FiscalCode(supplier), Today,
+            [new(null, "Ulei vrac mic", 4m, 8m, 21m), new(null, "Ulei vrac mare", 10m, 96m, 21m) { Unit = "XQQ" }], despatch: cited);
+
+        var item = await Send(new GetInboxItem(Assert.Single((await Send(Upload(xml))).Created)));
+        Assert.Equal([(piece, received.Lines[2].Id), (null, received.Lines[1].Id)], item.Lines.Select(l => (l.UomId, l.SourceLineId!.Value)));
+
+        var invoice = await Send(new GetSupplierInvoice((await Send(new RegisterInboxItem(item.Header.Id))).Id));
+        Assert.Equal([(received.Lines[2].Id, 4m, 32m), (received.Lines[1].Id, 120m, 960m)], invoice.Lines.Select(l => (l.SourceLineId!.Value, l.QtyBase, l.NetAmount)));
+    }
+
     /// <summary>NIR-ul facturat întreg nu se mai propune; linia eliberată de nota „se refacturează” (A5 4.11, R210) se propune din nou, cu cantitatea ei.</summary>
     [Fact]
     [Trait("Criteriu", "02.04-A5-4.11")]

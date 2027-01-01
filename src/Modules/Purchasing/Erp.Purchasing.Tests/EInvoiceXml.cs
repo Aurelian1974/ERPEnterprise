@@ -16,7 +16,7 @@ internal sealed record EInvoiceXmlLine(string? Code, string Name, decimal Qty, d
 internal static class EInvoiceXml
 {
     public static string Invoice(string number, string fiscalCode, DateOnly date, IReadOnlyList<EInvoiceXmlLine> lines, string? reasonCode = null, string? reason = null,
-        string? order = null, string typeCode = "380")
+        string? order = null, string typeCode = "380", string? despatch = null)
     {
         var body = new StringBuilder();
         for (var i = 0; i < lines.Count; i++)
@@ -45,6 +45,7 @@ internal static class EInvoiceXml
                      xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
               <cbc:ID>{number}</cbc:ID><cbc:IssueDate>{date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}</cbc:IssueDate><cbc:InvoiceTypeCode>{typeCode}</cbc:InvoiceTypeCode><cbc:DocumentCurrencyCode>RON</cbc:DocumentCurrencyCode>
               {(order is null ? string.Empty : $"<cac:OrderReference><cbc:ID>{order}</cbc:ID></cac:OrderReference>")}
+              {(despatch is null ? string.Empty : $"<cac:DespatchDocumentReference><cbc:ID>{despatch}</cbc:ID></cac:DespatchDocumentReference>")}
               <cac:AccountingSupplierParty><cac:Party><cac:PartyTaxScheme><cbc:CompanyID>RO{fiscalCode}</cbc:CompanyID></cac:PartyTaxScheme>
                 <cac:PartyLegalEntity><cbc:RegistrationName>Izvorul Carpaților SA</cbc:RegistrationName></cac:PartyLegalEntity></cac:Party></cac:AccountingSupplierParty>
               <cac:TaxTotal><cbc:TaxAmount currencyID="RON">{Money(vat)}</cbc:TaxAmount>{subtotals}</cac:TaxTotal>

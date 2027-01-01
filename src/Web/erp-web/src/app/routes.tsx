@@ -2,6 +2,7 @@ import { createBrowserRouter } from 'react-router';
 import { DefinedReportsPage, FinancialStatementsPage, GroupBalancePage } from '../finance/ReportsPages';
 import { ProfitTaxPage, SaftPage, TaxCalendarPage, VatJournalPage, VatReturnPage } from '../finance/DeclarationsPages';
 import { InboxPage, InvoicePage, InvoicesPage } from '../purchasing/InvoicePages';
+import { EditInvoicePage, NewInvoicePage } from '../purchasing/InvoiceEditPage';
 import { HomePage } from '../home/HomePage';
 import { AssetGroupsPage } from '../fixedAssets/AssetGroupsPage';
 import { AssetsPage } from '../fixedAssets/AssetsPage';
@@ -408,7 +409,9 @@ export const routes = [
           { path: 'achizitii/retururi/:id', element: <ReturnPage /> },
           { path: 'achizitii/facturi', element: <InvoicesPage /> },
           { path: 'achizitii/facturi/inbox', element: <InboxPage /> },
+          { path: 'achizitii/facturi/nou', element: <NewInvoicePage /> },
           { path: 'achizitii/facturi/:id', element: <InvoicePage /> },
+          { path: 'achizitii/facturi/:id/modifica', element: <EditInvoicePage /> },
           { path: 'achizitii/furnizori/catalog', element: <CatalogPage /> },
           { path: 'achizitii/furnizori/preturi', element: <PricesPage /> },
           { path: 'nomenclatoare/articole', element: <ItemsPage /> },

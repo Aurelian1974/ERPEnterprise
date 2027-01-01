@@ -110,6 +110,7 @@ public static class PurchasingInfrastructureRegistration
         services.AddScoped<Application.Invoices.InvoiceMatching>();
         services.AddScoped<Application.Invoices.SupplierInvoiceGenerator>();
         services.AddScoped<Application.Invoices.InvoiceReceiptService>();
+        services.AddScoped<Application.Invoices.InvoiceLineDrafter>();
         services.AddScoped<Application.Invoices.IInvoiceTradeStore, Invoices.InvoiceTradeStore>();
         services.AddScoped<Application.Invoices.InvoiceTradeService>();
         services.AddScoped<Application.Import.ICustomsStore, Import.CustomsStore>();

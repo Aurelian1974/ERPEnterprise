@@ -264,7 +264,7 @@ describe('comerțul exterior al facturii', () => {
       permissions,
       reads: { ...me(permissions), [TRADE]: trade, [NOMENCLATURES]: nomenclatures },
     });
-    await screen.findByRole(trade === null ? 'alert' : 'heading', trade === null ? {} : { name: t('purch.trade.title') });
+    await screen.findByRole(trade === refuse ? 'alert' : 'heading', trade === refuse ? {} : { name: t('purch.trade.title') });
     await expectClean();
     return view;
   };
@@ -278,7 +278,7 @@ describe('comerțul exterior al facturii', () => {
     await expectDirty();
     act(() => void router.navigate('/alt-ecran'));
     await answerLeave(false);
-    changeReads({ [TRADE]: null });
+    changeReads({ [TRADE]: refuse });
     await rereadAll(client);
     expect(place()).toHaveValue('Constanța');
     expect(screen.getByText(t('app.loadError'))).toBeInTheDocument();
@@ -317,11 +317,19 @@ describe('comerțul exterior al facturii', () => {
   });
 
   it('prima citire eșuată se vede, cu reîncercare', async () => {
-    await show({ draft: true, validatedImport: false }, null);
+    await show({ draft: true, validatedImport: false }, refuse);
     changeReads({ [TRADE]: tradeOf() });
     press(t('app.retry'));
     expect(await screen.findByRole('heading', { name: t('purch.trade.title') })).toBeInTheDocument();
     expect(screen.queryByText(t('app.loadError'))).toBeNull();
+  });
+
+  it('factura furnizorului din România nu are date de comerț exterior, deci nici panou, nici eroare; nici după ce ciorna trece la el (R315)', async () => {
+    const { client } = await show({ draft: true, validatedImport: false });
+    changeReads({ [TRADE]: null });
+    await rereadAll(client);
+    await waitFor(() => expect(screen.queryByRole('heading', { name: t('purch.trade.title') })).toBeNull());
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('nomenclatoarele necitite se văd în formular', async () => {

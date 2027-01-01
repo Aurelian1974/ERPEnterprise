@@ -43,6 +43,10 @@ public sealed record InvoiceLineDraft(InvoiceLineKind LineKind, int ItemVariantI
     public decimal QtyBase(PrecisionInfo precision) => KnownQtyBase ?? PrecisionRounding.Quantity(Qty * UomFactor, precision);
 }
 
+/// <summary>Sumele unei facturi: cursul, liniile cu valoarea și TVA-ul lor, TVA-ul pe cotă și tip, totalurile (TVA-ul din total e cel datorat furnizorului, fără taxarea inversă).</summary>
+public sealed record InvoiceAmounts(decimal Rate, DateOnly? RateDate, IReadOnlyList<InvoiceLineSave> Lines, IReadOnlyList<InvoiceVatSave> Vat, decimal NetAmount, decimal VatAmount,
+    decimal VatAmountRon);
+
 /// <summary>Tipul de document al facturii în legături și în serie: notele de credit sunt „Purchasing.SupplierCreditNote” (seria FS).</summary>
 public static class InvoiceDocs
 {
@@ -112,17 +116,36 @@ public sealed class SupplierInvoiceBuilder(ISupplierInvoiceStore store, IPrecisi
             await ReceiptWarehouses.EnsureOfCompanyAsync(warehouses, context.CompanyId, [header.WarehouseId], ct).ConfigureAwait(false);
         }
 
+        var amounts = await AmountsAsync(header.DocumentDate, currency, drafts, vatInputs, (await settings.GetAsync(context.CompanyId, ct).ConfigureAwait(false)).VatRoundingToleranceRon,
+            ct, correctedInvoiceRate).ConfigureAwait(false);
+        var accountingDate = await AccountingDateAsync(header.DocumentDate, header.AccountingDate, ct).ConfigureAwait(false);
+        var due = header.DueDate ?? header.DocumentDate.AddDays(partner.PaymentTermDays ?? 30);
+        return new InvoiceSave(id, kind, transactionTypeId, partner.PartnerId, header.SupplierDocNo.Trim(), header.DocumentDate, header.ReceivedDate, accountingDate, currency, amounts.Rate,
+            amounts.RateDate, correctedOnCollection ?? partner.VatOnCollection, header.EInvoiceStatus ?? (string.Equals(partner.CountryCode, "RO", StringComparison.Ordinal) ? (byte)5 : (byte)0),
+            header.EInvoiceIndexNo, header.SupplierTotalAmount, header.CostCenterId, header.ProjectId, header.WarehouseId, null, header.Notes?.Trim(), amounts.NetAmount, amounts.VatAmount,
+            amounts.Lines.Sum(l => l.NetAmountRon), amounts.VatAmountRon, amounts.Lines, amounts.Vat, [new InvoiceScheduleSave(1, due, amounts.NetAmount + amounts.VatAmount)],
+            rowVersion);
+    }
+
+    /// <summary>
+    /// Sumele facturii (A5 4.7, SP-13), comune salvării și previzualizării (R315): valoarea liniilor, TVA-ul pe cotă și tip, împărțit înapoi pe linii, și totalul datorat
+    /// furnizorului. <paramref name="toleranceRon"/> = cât poate diferi TVA-ul furnizorului de cel calculat (53406); null = nu se verifică (previzualizarea).
+    /// </summary>
+    public async Task<InvoiceAmounts> AmountsAsync(DateOnly documentDate, string currency, IReadOnlyList<InvoiceLineDraft> drafts, IReadOnlyList<InvoiceVatInput>? vatInputs,
+        decimal? toleranceRon, CancellationToken ct, (decimal Rate, DateOnly? RateDate)? correctedInvoiceRate = null)
+    {
         var info = await precision.ResolveAsync(context.CompanyId, null, null, ct).ConfigureAwait(false);
         // Nota de credit din factură (FS-FF) ia cursul facturii corectate, nu al zilei ei (R210): altfel aceeași marfă ar avea altă valoare în lei la întoarcere.
         var rate = currency == "RON" ? 1m
-            : correctedInvoiceRate?.Rate ?? (await rates.GetRateAsync(currency, header.DocumentDate, ct).ConfigureAwait(false)).PerUnit;
-        var rateDate = currency == "RON" ? (DateOnly?)null : correctedInvoiceRate is { } corrected ? corrected.RateDate : header.DocumentDate;
-        var tolerance = (await settings.GetAsync(context.CompanyId, ct).ConfigureAwait(false)).VatRoundingToleranceRon;
+            : correctedInvoiceRate?.Rate ?? (await rates.GetRateAsync(currency, documentDate, ct).ConfigureAwait(false)).PerUnit;
+        var rateDate = currency == "RON" ? (DateOnly?)null : correctedInvoiceRate is { } corrected ? corrected.RateDate : documentDate;
 
         var lines = drafts.Select((d, i) =>
         {
             var net = precision.RoundAmount(d.KnownNetAmount ?? (d.Qty * d.UnitPrice * (1m - (d.DiscountPct / 100m))), info);
-            return (Number: (short)(i + 1), Draft: d, QtyBase: d.QtyBase(info), Net: net, NetRon: currency == "RON" ? net : precision.RoundAmount(net * rate, info));
+            var line = (Number: (short)(i + 1), Draft: d, QtyBase: d.QtyBase(info), Net: net, NetRon: currency == "RON" ? net : precision.RoundAmount(net * rate, info));
+            // Înaintea înmulțirilor următoare (TVA-ul, împărțirea lui pe linii): peste plajă, previzualizarea ar da 500, nu 400 (NET-10).
+            return PreviewLimits.Fits(line.Net) && PreviewLimits.Fits(line.QtyBase) && PreviewLimits.Fits(line.NetRon) ? line : throw InvoiceErrors.TooLarge(line.Number);
         }).ToList();
 
         // TVA-ul pe cotă și tip: calculat pe bază, înlocuit de TVA-ul furnizorului în toleranță, împărțit apoi pe linii după valoare (ultima linie ia restul).
@@ -131,11 +154,16 @@ public sealed class SupplierInvoiceBuilder(ISupplierInvoiceStore store, IPrecisi
         foreach (var group in lines.GroupBy(l => (l.Draft.VatRateId, l.Draft.VatOperationType)))
         {
             var basis = group.Sum(l => l.Net);
+            if (!PreviewLimits.Fits(basis))
+            {
+                throw InvoiceErrors.TotalTooLarge();
+            }
+
             // Importul din afara UE (A6 4.1.1): fără TVA pe factură; TVA-ul de import se stabilește în vamă, pe DVI.
             var calculated = group.Key.VatOperationType == IntraEuVatRules.Import ? 0m : precision.RoundAmount(basis * group.First().Draft.VatPercent / 100m, info);
             var document = vatInputs?.FirstOrDefault(v => v.VatRateId == group.Key.VatRateId
                 && (v.VatOperationType is null || string.Equals(v.VatOperationType, group.Key.VatOperationType, StringComparison.Ordinal)))?.VatDocument;
-            if (document is { } given && Math.Abs(given - calculated) * rate > tolerance)
+            if (document is { } given && toleranceRon is { } tolerance && Math.Abs(given - calculated) * rate > tolerance)
             {
                 throw new ErpException(ErpErrorKind.Conflict, InvoiceErrorCodes.VatRoundingExceeded,
                     string.Create(System.Globalization.CultureInfo.GetCultureInfo("ro-RO"), $"TVA-ul de pe factură la cota {group.First().Draft.VatPercent:0.##}% ({given:N2}) diferă de cel calculat ({calculated:N2}) peste toleranța de {tolerance:N2} lei."));
@@ -180,12 +208,7 @@ public sealed class SupplierInvoiceBuilder(ISupplierInvoiceStore store, IPrecisi
         var supplierVat = saved.Where(l => !IntraEuVatRules.ReverseChargeTypes.Contains(l.VatOperationType)).ToList();
         var netTotal = saved.Sum(l => l.NetAmount);
         var vatTotal = supplierVat.Sum(l => l.VatAmount);
-        var accountingDate = await AccountingDateAsync(header.DocumentDate, header.AccountingDate, ct).ConfigureAwait(false);
-        var due = header.DueDate ?? header.DocumentDate.AddDays(partner.PaymentTermDays ?? 30);
-        return new InvoiceSave(id, kind, transactionTypeId, partner.PartnerId, header.SupplierDocNo.Trim(), header.DocumentDate, header.ReceivedDate, accountingDate, currency, rate,
-            rateDate, correctedOnCollection ?? partner.VatOnCollection, header.EInvoiceStatus ?? (string.Equals(partner.CountryCode, "RO", StringComparison.Ordinal) ? (byte)5 : (byte)0),
-            header.EInvoiceIndexNo, header.SupplierTotalAmount, header.CostCenterId, header.ProjectId, header.WarehouseId, null, header.Notes?.Trim(), netTotal, vatTotal,
-            saved.Sum(l => l.NetAmountRon), supplierVat.Sum(l => l.VatAmountRon), saved, vat, [new InvoiceScheduleSave(1, due, netTotal + vatTotal)], rowVersion);
+        return new InvoiceAmounts(rate, rateDate, saved, vat, netTotal, vatTotal, supplierVat.Sum(l => l.VatAmountRon));
     }
 
     /// <summary>Legăturile INVOICE ale liniilor din surse (una pe linie, cantitatea de bază), în ciornă până la validare.</summary>
@@ -221,8 +244,8 @@ internal sealed class GenerateSupplierInvoiceHandler(SupplierInvoiceGenerator ge
     }
 }
 
-internal sealed class SaveSupplierInvoiceHandler(ISupplierInvoiceStore store, IPurchaseDocumentLock documents, SupplierInvoiceBuilder builder, IPurchaseOrderStore orders,
-    IDocumentLinkService links, ITransactionTypeService transactions, InvoiceMatching matching, InvoiceTradeService trade, AssetLineKinds kinds,
+internal sealed class SaveSupplierInvoiceHandler(ISupplierInvoiceStore store, IPurchaseDocumentLock documents, SupplierInvoiceBuilder builder, InvoiceLineDrafter drafter,
+    IDocumentLinkService links, ITransactionTypeService transactions, InvoiceMatching matching, InvoiceTradeService trade, AssetLineKinds kinds, InvoiceReceiptService receipts,
     AssetLineRegister register, PriceRebates rebates, IPrecisionService precision, ICurrentContext context, IAuditScope audit)
     : ICommandHandler<SaveSupplierInvoice, SupplierInvoiceSaved>
 {
@@ -241,81 +264,23 @@ internal sealed class SaveSupplierInvoiceHandler(ISupplierInvoiceStore store, IP
         var requested = existing is null && request.TransactionTypeId is { } tid ? await transactions.GetForCompanyAsync(tid, companyId, cancellationToken).ConfigureAwait(false) : null;
         var kind = existing?.Header.DocKind
             ?? (requested?.DocumentType == PurchaseDocumentTypes.SupplierCreditNote ? SupplierInvoiceKind.CreditNote : SupplierInvoiceKind.Invoice);
-        var transaction = existing is null
-            ? await ManualTransactions.RequireAsync(transactions, companyId, request.TransactionTypeId, InvoiceDocs.DocumentType(kind), cancellationToken).ConfigureAwait(false)
-            : await transactions.GetAsync(existing.Header.TransactionTypeId, cancellationToken).ConfigureAwait(false);
-        var partnerId = existing?.Lines.Any(l => l.SourceLineId is not null) == true ? existing.Header.PartnerId : request.PartnerId;
-        var partner = await builder.PartnerAsync(partnerId, cancellationToken).ConfigureAwait(false);
-        var currency = (existing is not null && existing.Lines.Any(l => l.SourceLineId is not null) ? existing.Header.CurrencyCode : request.CurrencyCode ?? partner.TermsCurrencyCode
-            ?? "RON").Trim().ToUpperInvariant();
-
-        var fresh = request.Lines.Where(l => l.Id is null).ToList();
-        if (fresh.Count > 0 && !transaction.AllowManualLines)
+        // Factura nouă cu gestiune și fără tranzacție aleasă face și recepția (FF-REC, R313, R315).
+        var transaction = existing is not null ? await transactions.GetAsync(existing.Header.TransactionTypeId, cancellationToken).ConfigureAwait(false)
+            : request is { TransactionTypeId: null, Header.WarehouseId: not null }
+                ? await ManualTransactions.ByCodeAsync(transactions, companyId, PurchaseDocumentTypes.SupplierInvoice, InvoiceReceiptService.InvoiceTransaction, cancellationToken)
+                    .ConfigureAwait(false)
+            : await ManualTransactions.RequireAsync(transactions, companyId, request.TransactionTypeId, InvoiceDocs.DocumentType(kind), cancellationToken).ConfigureAwait(false);
+        var (partner, currency) = await drafter.PartyAsync(existing, request.PartnerId, request.CurrencyCode, cancellationToken).ConfigureAwait(false);
+        // Ciorna din e-Factura fără nicio sursă (R303) se corectează întreagă, ca FF-MAN: linia cu alt articol sau altă UM e una nouă. Valoarea o apără totalul documentului.
+        var unsourced = kind == SupplierInvoiceKind.Invoice && existing?.Lines.All(l => l.SourceLineId is null && l.AdvanceInvoiceId is null) == true;
+        if (!transaction.AllowManualLines && !unsourced && request.Lines.Any(l => l.Id is null))
         {
             throw new ErpException(ErpErrorKind.Validation, "PURCH_INVALID_DATA", $"Tranzacția {transaction.Code} nu permite linii fără sursă.");
         }
 
-        var data = fresh.Count == 0 ? null : await orders.LoadLineDataAsync(companyId, partner.PartnerId,
-            [.. fresh.Select(l => new OrderItemKey(l.ItemVariantId, l.UomId)).Distinct()], cancellationToken).ConfigureAwait(false);
-        var percents = await store.GetVatPercentsAsync([.. request.Lines.Where(l => l.VatRateId is not null).Select(l => l.VatRateId!.Value)
-            .Concat(existing?.Lines.Select(l => l.VatRateId) ?? []).Concat(data?.Items.Select(i => i.VatRateId) ?? []).Distinct()], cancellationToken).ConfigureAwait(false);
-        var drafts = new List<InvoiceLineDraft>();
-        // Nota de credit are cantitățile cu minus (A5 4.11), oricum ar fi introduse.
-        decimal Signed(decimal qty) => kind == SupplierInvoiceKind.CreditNote ? -Math.Abs(qty) : qty;
-        foreach (var input in request.Lines)
-        {
-            InvoiceLineDraft draft;
-            if (input.Id is { } lineId)
-            {
-                var line = existing?.Lines.FirstOrDefault(l => l.Id == lineId)
-                    ?? throw new ErpException(ErpErrorKind.Validation, "PURCH_INVALID_REFERENCE", "O linie a facturii nu mai există; reîncărcați factura.");
-                var vatRateId = input.VatRateId ?? line.VatRateId;
-                // Linia nemodificată își păstrează cantitatea de bază și valoarea (R219).
-                draft = InvoiceLineQuantity.Saved(new InvoiceLineDraft(line.LineKind, line.ItemVariantId, line.UomId, line.UomFactor, Signed(input.Qty), input.UnitPrice,
-                    input.DiscountPct ?? line.DiscountPct, vatRateId, percents[vatRateId], line.VatOperationType, input.DeductiblePct ?? line.DeductiblePct, 0m,
-                    input.CostCenterId ?? line.CostCenterId, input.ProjectId ?? line.ProjectId, line.SourceDocumentType, line.SourceDocumentId, line.SourceLineId,
-                    input.Notes?.Trim(), line.AdvanceInvoiceId, input.NonStockAssetKind ?? line.NonStockAssetKind), line);
-                var qtyBase = draft.QtyBase(amounts);
-                draft = draft with
-                {
-                    ReceiptVatAmountRon = line.QtyBase == 0m ? 0m : PrecisionRounding.Amount(line.ReceiptVatAmountRon * Math.Min(qtyBase, line.QtyBase) / line.QtyBase, amounts),
-                    ReceiptNetAmountRon = line.QtyBase == 0m ? 0m : PrecisionRounding.Amount(line.ReceiptNetAmountRon * Math.Min(qtyBase, line.QtyBase) / line.QtyBase, amounts),
-                };
-            }
-            else
-            {
-                var item = data!.Items.FirstOrDefault(i => i.ItemVariantId == input.ItemVariantId);
-                if (item?.FactorToBase is not { } factor || factor <= 0m)
-                {
-                    throw new ErpException(ErpErrorKind.Validation, "PURCH_UOM_NOT_IN_ITEM_SET", "O linie are o unitate de măsură care nu face parte din setul articolului.");
-                }
-
-                var vatRateId = input.VatRateId ?? item.VatRateId;
-                draft = new InvoiceLineDraft(Settings.ItemLineKinds.Propose(item.IsStockable, item.InvoiceLineKind, percents[vatRateId]), input.ItemVariantId, item.UomId, factor, Signed(input.Qty), input.UnitPrice,
-                    input.DiscountPct ?? 0m, vatRateId, percents[vatRateId], string.Empty, input.DeductiblePct ?? 100m, 0m, input.CostCenterId ?? request.Header.CostCenterId,
-                    input.ProjectId ?? request.Header.ProjectId, null, null, null, input.Notes?.Trim(), NonStockAssetKind: input.NonStockAssetKind ?? 0);
-            }
-
-            // Tipul de operațiune TVA: propus după furnizor și cotă; altul cere dreptul Purch.Invoice.EditVat (53418). Taxarea inversă internă nu se vede din cotă, deci
-            // linia care o are deja (din e-Factura, R303) o păstrează.
-            var before = existing?.Lines.FirstOrDefault(l => l.Id == input.Id);
-            var proposed = SupplierInvoiceBuilder.ProposeVatType(partner, draft.VatPercent, Settings.ItemLineKinds.IsService(draft.LineKind),
-                string.Equals(before?.VatOperationType, "A-AE", StringComparison.Ordinal));
-            var chosen = string.IsNullOrWhiteSpace(input.VatOperationType) ? proposed : input.VatOperationType.Trim().ToUpperInvariant();
-            // Nota pe linia de imobilizare ia mai jos TVA-ul facturii, deci tipul din cerere nu schimbă nimic și nu cere dreptul. Felul e cel salvat, luat de pe linia
-            // facturii (WithAssetLine), nu cel din cerere: altfel o linie obișnuită ar ocoli dreptul numindu-se imobilizare.
-            var fromAsset = before is { NonStockAssetKind: > 0, SourceDocumentType: PurchaseDocumentTypes.SupplierInvoice };
-            if (!fromAsset && chosen != proposed && !context.HasPermission(PurchasingPermissions.InvoiceEditVat))
-            {
-                throw new ErpException(ErpErrorKind.Forbidden, InvoiceErrorCodes.VatTypeLocked, "Schimbarea tipului de operațiune TVA cere dreptul Purch.Invoice.EditVat.");
-            }
-
-            drafts.Add(draft with
-            {
-                VatOperationType = chosen,
-                DeductiblePct = input.DeductiblePct ?? (chosen == "A-NOD" ? 0m : draft.DeductiblePct),
-            });
-        }
+        var (built, itemIds) = await drafter.BuildAsync(existing, kind, partner, request.Header.CostCenterId, request.Header.ProjectId, request.Lines, cancellationToken)
+            .ConfigureAwait(false);
+        var drafts = built.ToList();
 
         var correctedInvoices = new Dictionary<long, SupplierInvoiceDetail>();
         async Task<SupplierInvoiceDetail> CorrectedAsync(long invoiceId) => correctedInvoices.TryGetValue(invoiceId, out var known) ? known
@@ -393,8 +358,7 @@ internal sealed class SaveSupplierInvoiceHandler(ISupplierInvoiceStore store, IP
                     continue;
                 }
 
-                var itemId = data!.Items.First(x => x.ItemVariantId == input.ItemVariantId).ItemId;
-                var proposed = await kinds.ProposeAsync(request.Header.DocumentDate, itemId, line.NetAmountRon / line.QtyBase, line.ProjectId ?? request.Header.ProjectId,
+                var proposed = await kinds.ProposeAsync(request.Header.DocumentDate, itemIds[input.ItemVariantId], line.NetAmountRon / line.QtyBase, line.ProjectId ?? request.Header.ProjectId,
                     cancellationToken).ConfigureAwait(false);
                 if (proposed > 0)
                 {
@@ -448,16 +412,47 @@ internal sealed class SaveSupplierInvoiceHandler(ISupplierInvoiceStore store, IP
 
         if (kind != SupplierInvoiceKind.CreditNote)
         {
+            if (existing is not null)
+            {
+                await trade.FollowAsync(written.Id, existing, request.Lines, save.Lines, cancellationToken).ConfigureAwait(false);
+            }
+
             await trade.EnsureAsync(written.Id, partner.PartnerId, cancellationToken).ConfigureAwait(false);
         }
 
         var detail = await store.GetAsync(companyId, written.Id, cancellationToken).ConfigureAwait(false) ?? throw InvoiceErrors.NotFound();
+        if (string.Equals(transaction.Behavior, InvoiceReceiptService.Behavior, StringComparison.Ordinal))
+        {
+            // Aceleași condiții ca la validare: altfel ciorna ar rămâne fără ieșire.
+            await receipts.EnsurePossibleAsync(detail, cancellationToken).ConfigureAwait(false);
+            await receipts.EnsureNotReceivedAsync(detail, existing is null, cancellationToken).ConfigureAwait(false);
+        }
+
         var (outcomes, status, _, rowVersion) = await matching.RunAsync(detail, cancellationToken).ConfigureAwait(false);
         audit.Describe("Purch.SupplierInvoice", written.Id, new
         {
             save.PartnerId, save.SupplierDocNo, Lines = save.Lines.Count, save.NetAmountRon, save.VatAmountRon, Splits = splits.Count, MatchStatus = status,
+            ApprovalLost = existing?.Header.ApprovalStatus == 2,
         });
         return new SupplierInvoiceSaved(written.Id, rowVersion ?? detail.Header.RowVersion, InvoiceMatching.Warnings(outcomes));
+    }
+}
+
+/// <summary>Sumele facturii din formular, înainte de salvare: același drum ca salvarea (furnizorul, liniile, tipul de operațiune, rotunjirea), fără scriere.</summary>
+internal sealed class PreviewSupplierInvoiceHandler(ISupplierInvoiceStore store, SupplierInvoiceBuilder builder, InvoiceLineDrafter drafter, ICurrentContext context)
+    : IQueryHandler<PreviewSupplierInvoice, InvoicePreview>
+{
+    public async Task<InvoicePreview> Handle(PreviewSupplierInvoice request, CancellationToken cancellationToken)
+    {
+        var existing = request.Id is { } id ? await store.GetAsync(context.CompanyId, id, cancellationToken).ConfigureAwait(false) ?? throw InvoiceErrors.NotFound() : null;
+        var (partner, currency) = await drafter.PartyAsync(existing, request.PartnerId, request.CurrencyCode, cancellationToken).ConfigureAwait(false);
+        var (drafts, _) = await drafter.BuildAsync(existing, existing?.Header.DocKind ?? SupplierInvoiceKind.Invoice, partner, null, null, request.Lines, cancellationToken)
+            .ConfigureAwait(false);
+        var amounts = await builder.AmountsAsync(request.DocumentDate, currency, drafts, request.Vat, null, cancellationToken).ConfigureAwait(false);
+        return new InvoicePreview([.. amounts.Lines.Select(l => new InvoicePreviewLine(l.NetAmount))],
+            [.. amounts.Vat.Select(v => new InvoicePreviewVat(v.VatRateId, drafts.First(d => d.VatRateId == v.VatRateId).VatPercent, v.VatOperationType, v.BaseAmount,
+                v.VatCalculated, v.VatAmount, IntraEuVatRules.ReverseChargeTypes.Contains(v.VatOperationType)))],
+            currency, amounts.NetAmount, amounts.VatAmount, amounts.NetAmount + amounts.VatAmount);
     }
 }
 

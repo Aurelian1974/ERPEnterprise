@@ -37,13 +37,16 @@ BEGIN
                                   JOIN purch.GoodsReceiptLine AS gl ON gl.Id = gs.LineId
                                   JOIN purch.GoodsReceipt AS g ON g.Id = gl.ReceiptId AND g.CompanyId = @CompanyId AND g.[Status] IN (1, 2)
                                   WHERE gs.SourceDocumentType = 'Purchasing.SupplierInvoice' AND gs.SourceLineId = l.Id) THEN 1 ELSE 0 END AS bit)
-               AS IsReceivedAfter
+               AS IsReceivedAfter,
+           cc.Code AS CostCenterCode, pj.Code AS ProjectCode
     FROM purch.SupplierInvoiceLine AS l
     JOIN purch.SupplierInvoice AS i ON i.Id = l.InvoiceId
     JOIN core.ItemVariant AS v ON v.Id = l.ItemVariantId
     JOIN core.Item AS it ON it.Id = v.ItemId
     JOIN core.UnitOfMeasure AS u ON u.Id = l.UomId
     JOIN core.VatRate AS vr ON vr.Id = l.VatRateId
+    LEFT JOIN core.DimensionValue AS cc ON cc.Id = l.CostCenterId
+    LEFT JOIN core.DimensionValue AS pj ON pj.Id = l.ProjectId
     LEFT JOIN purch.GoodsReceipt AS gr ON l.SourceDocumentType = 'Purchasing.GoodsReceipt' AND gr.Id = l.SourceDocumentId
     LEFT JOIN purch.PurchaseOrder AS po ON l.SourceDocumentType = 'Purchasing.PurchaseOrder' AND po.Id = l.SourceDocumentId
     LEFT JOIN purch.SupplierInvoice AS si ON l.SourceDocumentType = 'Purchasing.SupplierInvoice' AND si.Id = l.SourceDocumentId

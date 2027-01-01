@@ -137,6 +137,9 @@ public interface IGoodsReceiptStore
     /// <summary>NIR-ul în lucru sau validat care are ca document factura dată a furnizorului; null = marfa ei nu e pe niciun NIR.</summary>
     Task<ReceiptOfInvoice?> FindOfInvoiceAsync(int companyId, int partnerId, string supplierDocNo, DateOnly documentDate, CancellationToken ct);
 
+    /// <summary>NIR-ul validat al furnizorului cu una din variante încă nefacturată, primit cu cel mult 60 de zile înaintea facturii (ca sursele propuse în inbox); null = niciunul.</summary>
+    Task<UninvoicedReceipt?> FindUninvoicedAsync(int companyId, int partnerId, DateOnly documentDate, IReadOnlyCollection<int> variantIds, CancellationToken ct);
+
     /// <summary>Setarile recepției și termenul minim al furnizorului (usp_GoodsReceipt_RuleData).</summary>
     Task<ReceiptRuleData> GetRuleDataAsync(int companyId, int partnerId, CancellationToken ct);
 
@@ -155,6 +158,9 @@ public interface IGoodsReceiptStore
 
 /// <summary>NIR-ul care are deja documentul unei facturi a furnizorului; fără număr = în ciornă sau în numărare.</summary>
 public sealed record ReceiptOfInvoice(long Id, string? Number);
+
+/// <summary>NIR-ul validat care are marfa unei linii scrise de mână, încă nefacturată.</summary>
+public sealed record UninvoicedReceipt(long Id, string Number, int ItemVariantId);
 
 /// <summary>Setările recepției citite împreună cu termenul minim rămas al furnizorului (A4 3.6): cel al furnizorului suprascrie procentul firmei.</summary>
 public sealed record ReceiptRuleData(bool BlindReceipt, bool BlindRecountAllowed, byte ReceiptCommitteeMode, decimal? ReceiptCommitteeAboveRon, decimal ReceiptMinShelfLifePct);

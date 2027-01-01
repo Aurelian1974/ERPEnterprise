@@ -301,6 +301,9 @@ public static class PurchasingApiRegistration
         purchasing.MapPost("/invoices", (SaveSupplierInvoice body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null, RowVersion = null }, ct))
             .WithName("CreateSupplierInvoice").Produces<SupplierInvoiceSaved>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/invoices/preview", (PreviewSupplierInvoice body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("PreviewSupplierInvoice").Produces<InvoicePreview>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
         purchasing.MapPut("/invoices/{id:long}", (long id, SaveSupplierInvoice body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))
             .WithName("UpdateSupplierInvoice").Produces<SupplierInvoiceSaved>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);

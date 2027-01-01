@@ -10837,6 +10837,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchasing/invoices/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PreviewSupplierInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchasing/invoices/generate": {
         parameters: {
             query?: never;
@@ -31770,6 +31786,35 @@ export interface components {
         };
         InvoiceMatchResult: number;
         InvoiceMatchStatus: number;
+        InvoicePreview: {
+            lines: components["schemas"]["InvoicePreviewLine"][];
+            vat: components["schemas"]["InvoicePreviewVat"][];
+            currencyCode: string;
+            /** Format: decimal */
+            netAmount: string;
+            /** Format: decimal */
+            vatAmount: string;
+            /** Format: decimal */
+            totalAmount: string;
+        };
+        InvoicePreviewLine: {
+            /** Format: decimal */
+            netAmount: string;
+        };
+        InvoicePreviewVat: {
+            /** Format: int32 */
+            vatRateId: number;
+            /** Format: decimal */
+            vatPercent: string;
+            vatOperationType: string;
+            /** Format: decimal */
+            baseAmount: string;
+            /** Format: decimal */
+            vatCalculated: string;
+            /** Format: decimal */
+            vatAmount: string;
+            isReverseCharge: boolean;
+        };
         InvoiceReceiptInput: {
             /** Format: date */
             receiptDate: null | string;
@@ -35552,6 +35597,17 @@ export interface components {
         };
         PreviewRequestValue: {
             lines: components["schemas"]["RequestValueLine"][];
+        };
+        PreviewSupplierInvoice: {
+            /** Format: int64 */
+            id: null | number;
+            /** Format: int32 */
+            partnerId: number;
+            currencyCode: null | string;
+            /** Format: date */
+            documentDate: string;
+            lines: components["schemas"]["SupplierInvoiceLineInput"][];
+            vat: null | components["schemas"]["InvoiceVatInput"][];
         };
         PriceChainLevel: {
             /** Format: uint8 */
@@ -46447,6 +46503,8 @@ export interface components {
             goodsWarehouseId?: null | number;
             /** @default false */
             isReceivedAfter: boolean;
+            costCenterCode?: null | string;
+            projectCode?: null | string;
         };
         SupplierInvoiceLineInput: {
             /** Format: int64 */
@@ -92854,6 +92912,66 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PreviewSupplierInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewSupplierInvoice"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoicePreview"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

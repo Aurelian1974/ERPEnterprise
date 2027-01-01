@@ -4536,6 +4536,44 @@ button.link {
 .purchasing-page table.order-lines .c-item {
   width: 38%;
 }
+/* Factura de furnizor: centrul de cost si proiectul liniei, unul sub altul; TVA-ul furnizorului, pe cota lui. Are doua coloane in plus fata de comanda, deci
+   celelalte sunt mai inguste: altfel la 1366 px articolului nu i-ar ramane loc. */
+.purchasing-page table.invoice-lines .c-item {
+  width: auto;
+}
+.purchasing-page table.invoice-lines .c-uom {
+  width: 84px;
+}
+.purchasing-page table.invoice-lines .c-qty,
+.purchasing-page table.invoice-lines .c-price {
+  width: 96px;
+}
+.purchasing-page table.invoice-lines .c-vat {
+  width: 110px;
+}
+.purchasing-page table.invoice-lines .c-disc {
+  width: 78px;
+}
+.purchasing-page table.invoice-lines .c-value {
+  width: 104px;
+}
+.purchasing-page table.invoice-lines .c-cost {
+  width: 176px;
+}
+.purchasing-page table.order-lines .cost-targets {
+  display: grid;
+  gap: 4px;
+}
+.purchasing-page table.order-lines .cost-targets .cell-input {
+  width: 100%;
+  height: 32px;
+  min-height: 32px;
+  box-sizing: border-box;
+  font-size: 13px;
+}
+.purchasing-page table.invoice-vat {
+  max-width: 760px;
+}
 .purchasing-page table.order-lines .c-no {
   width: 40px;
 }

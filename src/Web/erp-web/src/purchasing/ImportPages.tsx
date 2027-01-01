@@ -62,7 +62,6 @@ import {
   useReceiptCosts,
   useTradeNomenclatures,
   type CustomsDetail,
-  type InvoiceTrade,
 } from './importApi';
 import { typedNumber } from '../format/typedNumber';
 
@@ -372,12 +371,10 @@ export function InvoiceTradePanel({ invoiceId, draft, validatedImport }: { invoi
   const { error, busy, run } = useImportAction();
   const [reason, setReason] = useState('');
   const [isEditOpen, setEditing] = useState(false);
-  // Citirea eșuată vine ca `null` (importApi): datele citite înainte rămân pe ecran, cu formularul început pe ele, iar eroarea se arată deasupra.
-  const [known, setKnown] = useState<InvoiceTrade | undefined>();
-  if (trade.data !== undefined && trade.data !== null && trade.data !== known) setKnown(trade.data);
-  const data = trade.data ?? (known?.invoiceId === invoiceId ? known : undefined);
-  const failed = (trade.data === null || trade.isLoadingError) && <LoadError message={t('app.loadError')} onRetry={() => void trade.refetch()} />;
-  if (data === undefined) return failed === false ? null : <section className="card">{failed}</section>;
+  // Recitirea eșuată păstrează datele citite înainte, cu formularul început pe ele, iar eroarea se arată deasupra.
+  const data = trade.data;
+  const failed = trade.isError && <LoadError message={t('app.loadError')} onRetry={() => void trade.refetch()} />;
+  if (data === undefined || data === null) return failed === false ? null : <section className="card">{failed}</section>;
   const vies = data.viesCheck;
   const canEdit = draft && permissions.includes('Purch.Invoice.Edit');
   // Factura ieșită între timp din ciornă nu mai primește date de comerț exterior: formularul se închide.

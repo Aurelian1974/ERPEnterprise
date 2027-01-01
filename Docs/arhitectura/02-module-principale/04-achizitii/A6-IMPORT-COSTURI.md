@@ -308,6 +308,12 @@ Exemplu (ecranul `a6-04`): comanda `CF 2303` către Wasser Technik GmbH (DE, DE2
 5. **Ce nu intră în declarații:** factura de import nu intră în D390 (nu e achiziție intracomunitară) și nici în Intrastat (marfa nu vine dintr-un stat membru). Importul apare în decontul de TVA prin DVI (C4).
 6. Din factura validată se generează DVI-ul (`DVI-FF`, 4.2). Factura arată legăturile spre DVI și NIR și ce componente de cost mai lipsesc până la NIR: taxele din DVI, comisionul, transportul intern.
 
+**Ciorna modificată (R315).** Datele de comerț exterior, la factura din UE și la cea de import, urmează ce s-a schimbat pe ciornă:
+
+- **alt furnizor:** termenul de livrare, transportul, natura tranzacției și țările se iau din nou, din condițiile și țara celui nou. Verificarea VIES (`ViesCheckOnInvoice`) se face pentru el, iar motivul aprobat pentru taxarea inversă a celui vechi se șterge. Rămân numărul containerului sau al mijlocului de transport, data livrării și datele liniilor venite din articol sau corectate. Trecută la un furnizor din România, ciorna nu mai are date de comerț exterior;
+- **altă dată a facturii:** data livrării propusă din ea se schimbă odată cu ea; cea din NIR sau corectată de utilizator rămâne. Exigibilitatea TVA se recalculează;
+- **liniile:** originea, codul NC și masele rămân ale liniei și când ea își schimbă locul, cu corecturile făcute de utilizator. La altă cantitate, masa netă și cantitatea suplimentară se schimbă în aceeași proporție. Linia nouă, și cea cu același articol pusă în locul alteia, primește propunerile din articol.
+
 Exemplu (ecranul `a6-07`): comanda `CF 2296` către Ningbo PackTech Co., Ltd. (CN), CIF Constanța, transport maritim cu containerul MSKU 7310442, dosarul IMP 0042.
 - Factura `NP-2611-088` din 20.11.2026 e înregistrată ca `FF 0910`: 24.000 buc BANDA48 la 0,42 USD, adică 10.080,00 USD.
 - La cursul 4,4085, valoarea e 44.437,68 lei, contată `408` = `401.03`, cu scadența 19.01.2027.

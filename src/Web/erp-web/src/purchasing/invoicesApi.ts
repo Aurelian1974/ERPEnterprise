@@ -13,6 +13,9 @@ export type InvoiceDetail = components['schemas']['SupplierInvoiceDetail'];
 export type InvoiceLine = components['schemas']['SupplierInvoiceLineDto'];
 export type InvoiceMatch = components['schemas']['InvoiceMatchDto'];
 export type InvoiceReceiptInput = components['schemas']['InvoiceReceiptInput'];
+export type SaveInvoice = components['schemas']['SaveSupplierInvoice'];
+export type PreviewInvoice = components['schemas']['PreviewSupplierInvoice'];
+export type InvoicePreview = components['schemas']['InvoicePreview'];
 export type InboxRow = components['schemas']['InboxItemRow'];
 export type InboxDetail = components['schemas']['InboxItemDetail'];
 export type InboxLine = components['schemas']['InboxLineDto'];
@@ -234,6 +237,7 @@ export const invoiceKeys = {
   list: (criteria: InvoiceCriteria) =>
     ['purchasing', 'invoices', 'list', criteria.status ?? 0, criteria.blockedOnly, criteria.search.trim(), criteria.page] as const,
   detail: (id: number) => ['purchasing', 'invoices', 'detail', id] as const,
+  preview: ['purchasing', 'invoice-preview'] as const,
   inbox: (status: number | undefined) => ['purchasing', 'invoices', 'inbox', status ?? 0] as const,
   inboxItem: (id: number) => ['purchasing', 'invoices', 'inbox-item', id] as const,
 };
@@ -312,6 +316,16 @@ export const invoiceApi = {
   },
   async ignoreInbox(id: number, reason: string, reject: boolean) {
     return unwrap(await api.POST('/api/purchasing/inbox/{id}/ignore', { params: { path: { id } }, body: { id, reason: reason.trim(), reject } }));
+  },
+  async preview(body: PreviewInvoice, signal: AbortSignal) {
+    return unwrap(await api.POST('/api/purchasing/invoices/preview', { body, signal }));
+  },
+  async save(body: SaveInvoice) {
+    return unwrap(
+      body.id === null
+        ? await api.POST('/api/purchasing/invoices', { body })
+        : await api.PUT('/api/purchasing/invoices/{id}', { params: { path: { id: body.id } }, body }),
+    );
   },
   async setLineKind(invoiceId: number, lineId: number, lineKind: number) {
     return unwrap(

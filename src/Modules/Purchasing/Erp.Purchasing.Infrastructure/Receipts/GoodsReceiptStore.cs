@@ -115,6 +115,12 @@ public sealed class GoodsReceiptStore(IDbSession session) : IGoodsReceiptStore
             CompanyId = companyId, PartnerId = partnerId, SupplierDocNo = supplierDocNo, DocumentDate = documentDate,
         }, ct));
 
+    public Task<UninvoicedReceipt?> FindUninvoicedAsync(int companyId, int partnerId, DateOnly documentDate, IReadOnlyCollection<int> variantIds, CancellationToken ct) =>
+        session.Connection.QuerySingleOrDefaultAsync<UninvoicedReceipt>(session.Proc("purch.usp_GoodsReceipt_UninvoicedOfSupplier", new
+        {
+            CompanyId = companyId, PartnerId = partnerId, DocumentDate = documentDate, Variants = Tvp.Ids(variantIds, "core.IdList"),
+        }, ct));
+
     public async Task<ReceiptRuleData> GetRuleDataAsync(int companyId, int partnerId, CancellationToken ct)
     {
         var r = await session.Connection.QuerySingleAsync<ReceiptRuleData>(session.Proc("purch.usp_GoodsReceipt_RuleData", new { CompanyId = companyId, PartnerId = partnerId }, ct)).ConfigureAwait(false);

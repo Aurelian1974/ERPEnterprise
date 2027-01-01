@@ -30,6 +30,17 @@ it('lista are gestiunile active și pe cea aleasă, chiar dezactivată', async (
   expect(within(select).queryByRole('option', { name: /^ALTA/ })).toBeNull();
 });
 
+// R315: pe ciorna de factură care face recepția, gestiunea se schimbă, dar nu se scoate.
+it('gestiunea care nu se poate scoate nu are opțiunea goală; cea fără drept rămâne cu ce știe ecranul', async () => {
+  showScreen(<WarehouseSelect value={12} saved={{ id: 12, label: '#12' }} onChange={() => undefined} allowAll={false} canClear={false} />, {
+    reads: { '/api/inventory/warehouses': { warehouses } },
+  });
+  const select = screen.getByLabelText(t('inv.col.warehouse'));
+  await within(select).findByRole('option', { name: 'MAG · Magazin' });
+  expect(select).toHaveDisplayValue('#12');
+  expect(within(select).queryByRole('option', { name: t('inv.lot.chooseWarehouse') })).toBeNull();
+});
+
 // R313: eticheta vizibilă a câmpului e și numele citit de cititorul de ecran.
 it('gestiunea cu etichetă proprie se citește cu ea, nu „Gestiune”', () => {
   const label = t('purch.inbox.receive');

@@ -114,7 +114,7 @@ Comportamentele sunt scrise în cod (`ITransactionBehavior`, Nucleu §3.6.5) și
 | `NIR-IMP` | NIR din factura de import cu DVI și facturi auxiliare | `GoodsReceipt` | `GoodsReceipt.FromImport` | Generată | **`SupplierInvoice`** (import), `ImportCustomsDeclaration`, `SupplierInvoice` auxiliare (filtru `ITEM_KIND:SERVICE`) | `RECEIVE` | Intrare, cu cost majorat | 0 |
 | `RT-NIR` | Retur la furnizor din NIR | `SupplierReturn` | `SupplierReturn.FromReceipt` | Generată | **`GoodsReceipt`** | `RETURN` | Ieșire | interzisă |
 | `RT-MAN` | Retur la furnizor fără NIR | `SupplierReturn` | `SupplierReturn.Manual` | Manuală | — | — | Ieșire | — |
-| `FF-MAN` | Factură de furnizor fără sursă (servicii, utilități, chirii) | `SupplierInvoice` | `SupplierInvoice.Manual` | Manuală | — | — | — | — |
+| `FF-MAN` | Factură de furnizor fără sursă (servicii, utilități, chirii), scrisă în ecran (A5 4.6) | `SupplierInvoice` | `SupplierInvoice.Manual` | Manuală | — | — | — | — |
 | `FF-NIR` | Factură din NIR-uri | `SupplierInvoice` | `SupplierInvoice.FromReceipts` | Generată | **`GoodsReceipt`** (validat) | `INVOICE` | — | 0 |
 | `FF-CF` | Factură din comandă (servicii, avansuri, „factura înaintea mărfii”) | `SupplierInvoice` | `SupplierInvoice.FromOrder` | Generată | **`PurchaseOrder`** | `INVOICE` | — | permisă |
 | `FF-REC` | Factură cu recepție (generează și NIR-ul) | `SupplierInvoice` | `SupplierInvoice.WithReceipt` | Manuală sau din comandă | `PurchaseOrder` (opțional) | `INVOICE` + `RECEIVE` | Intrare, prin NIR-ul generat | permisă |

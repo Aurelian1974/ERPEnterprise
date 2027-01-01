@@ -133,6 +133,70 @@ public sealed class EInvoiceVatIntegrationTests : InvoiceAccountingTestBase, ICl
         Assert.Equal((21m, -21m, -100m), (balances["4426"], balances["4427"], balances["401"]));
     }
 
+    /// <summary>
+    /// Linia cu taxare inversă înlocuită în ciornă (alt articol sau altă UM: linie nouă în locul ei) își ține tipul fără dreptul Purch.Invoice.EditVat; o a doua linie nouă cu
+    /// acest tip, fără alta scoasă în schimb, cere dreptul (53418).
+    /// </summary>
+    [Fact]
+    [Trait("Criteriu", "R315")]
+    public async Task A_line_put_in_place_of_a_reverse_charge_line_keeps_its_type()
+    {
+        var c = await NewCatalog();
+        var invoice = await Registered(await Import(c, (1m, 100m, 0m, "AE")));
+        Permissions.Remove(PurchasingPermissions.InvoiceEditVat);
+        var (item, uom) = await ServiceItem();
+        var save = Again(invoice, null, null);
+        var line = new SupplierInvoiceLineInput(null, item, uom, 1m, 100m, null, null, "A-AE", null, null, null, null);
+
+        foreach (var lines in new SupplierInvoiceLineInput[][] { [line, line], [save.Lines.Single(), line] })
+        {
+            Assert.Equal(InvoiceErrorCodes.VatTypeLocked, (await Assert.ThrowsAnyAsync<ErpException>(() => Send(save with { Lines = lines }))).Code);
+        }
+
+        await Send(save with { Lines = [line] });
+        var saved = await Send(new GetSupplierInvoice(invoice.Header.Id));
+        var replaced = saved.Lines.Single();
+        Assert.Equal((item, "S21", "A-AE", 21m), (replaced.ItemVariantId, await RateCode(replaced.VatRateId), replaced.VatOperationType, replaced.VatAmount));
+        Assert.Equal((100m, 0m), (saved.Header.TotalAmount, saved.Header.VatAmount));
+    }
+
+    /// <summary>Linia nouă intră numai pe ciorna din e-Factura fără nicio sursă; pe cea cu o linie din NIR, FF-EF rămâne fără linii manuale.</summary>
+    [Fact]
+    [Trait("Criteriu", "R315")]
+    public async Task A_draft_with_a_line_from_a_receipt_still_refuses_new_lines()
+    {
+        var c = await NewCatalog(stock: true);
+        var receipt = await Receipt(c, 3m, 100m);
+        var invoice = await Registered(await Import(c, (3m, 100m, 21m, "S")));
+        Assert.Equal((receipt.Lines.Single().Id, "FF-EF"), (invoice.Lines.Single().SourceLineId!.Value, invoice.Header.TransactionCode));
+        var save = Again(invoice, null, null);
+        var (item, uom) = await ServiceItem();
+
+        var refused = await Assert.ThrowsAnyAsync<ErpException>(() =>
+            Send(save with { Lines = [.. save.Lines, new SupplierInvoiceLineInput(null, item, uom, 1m, 1m, null, null, null, null, null, null, null)] }));
+        Assert.Equal((ErpErrorKind.Validation, "PURCH_INVALID_DATA"), (refused.Kind, refused.Code));
+        Assert.Contains("nu permite linii fără sursă", refused.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>Ciorna din e-Factura modificată din ecran (R315): centrul de cost se schimbă pe linie, iar sumele, indexul SPV și starea e-Factura rămân ale documentului.</summary>
+    [Fact]
+    public async Task The_draft_takes_a_cost_center_and_keeps_the_amounts_and_the_spv_data_of_the_document()
+    {
+        var c = await NewCatalog();
+        var before = await Registered(await Import(c, (3m, 33.335m, 21m, "S")));
+        Assert.Equal((byte)4, before.Header.EInvoiceStatus);
+        var center = await CostCenter();
+        var save = Again(before, null, null);
+
+        await Send(save with { Lines = [save.Lines.Single() with { CostCenterId = center }] });
+
+        var after = await Send(new GetSupplierInvoice(before.Header.Id));
+        Assert.Equal(center, after.Lines.Single().CostCenterId);
+        Assert.Equal((before.Header.EInvoiceStatus, before.Header.EInvoiceIndexNo, before.Header.SupplierTotalAmount, before.Header.TotalAmount, before.Header.VatAmount),
+            (after.Header.EInvoiceStatus, after.Header.EInvoiceIndexNo, after.Header.SupplierTotalAmount, after.Header.TotalAmount, after.Header.VatAmount));
+        await Send(new ValidateSupplierInvoice(before.Header.Id));
+    }
+
     [Fact]
     public async Task A_reverse_charge_line_of_a_receipt_closes_the_receipt_without_supplier_vat()
     {

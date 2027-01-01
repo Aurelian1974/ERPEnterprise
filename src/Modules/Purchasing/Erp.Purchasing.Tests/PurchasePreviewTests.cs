@@ -1,5 +1,6 @@
 using Erp.Core.Contracts;
 using Erp.Purchasing.Application.Analysis;
+using Erp.Purchasing.Application.Invoices;
 using Erp.Purchasing.Application.Orders;
 using Erp.Purchasing.Application.Receipts;
 using Erp.Purchasing.Application.Requests;
@@ -106,6 +107,22 @@ public sealed class PurchasePreviewTests
     [InlineData(0, 5, 1000, false)]
     public void A_confirmed_price_needs_a_decision_only_over_both_tolerances(decimal ordered, decimal confirmed, decimal qty, bool expected) =>
         Assert.Equal(expected, PurchaseOrderRules.PriceNeedsDecision(ordered, confirmed, qty, 0.5m, 10m));
+
+    /// <summary>Linia păstrată a facturii își duce cu ea sursa și datele de comerț exterior, deci vine pe un singur rând; liniile noi n-au identificator.</summary>
+    [Theory]
+    [InlineData(true, null, null)]
+    [InlineData(true, 7L, null, 8L, null)]
+    [InlineData(false, 7L, 8L, 7L)]
+    [Trait("Criteriu", "R315")]
+    public void An_invoice_line_is_sent_once(bool accepted, params long?[] ids)
+    {
+        var date = new DateOnly(2026, 12, 31);
+        SupplierInvoiceLineInput[] lines = [.. ids.Select(id => new SupplierInvoiceLineInput(id, 1, 1, 2m, 3m, null, null, null, null, null, null, null))];
+        string[] expected = accepted ? [] : ["Lines: " + InvoiceLineInputValidator.RepeatedLine];
+        var save = new SaveSupplierInvoice(5, null, 1, null, new InvoiceHeaderInput("F 1", date, null, null, 0, null, null, null, null, null, null), lines, null, [1]);
+        Assert.Equal(expected, new SaveSupplierInvoiceValidator().Validate(save).Errors.Select(e => $"{e.PropertyName}: {e.ErrorMessage}"));
+        Assert.Equal(expected, new PreviewSupplierInvoiceValidator().Validate(new PreviewSupplierInvoice(5, 1, null, date, lines, null)).Errors.Select(e => $"{e.PropertyName}: {e.ErrorMessage}"));
+    }
 
     [Fact]
     public async Task Evaluation_score_ignores_the_unrated_criteria()

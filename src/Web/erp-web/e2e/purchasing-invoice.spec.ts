@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { e2eUsers } from './global-setup';
 import { pick, signInFirstTime, todayRo } from './helpers';
 import { apiHeaders, company, newItem, purchasingData, validatedReceipt, type PurchasingData } from './purchasing-fixture';
+import { pickPartner } from './sales-fixture';
 
 /** Rândul din catalogul furnizorului cu codul lui, ca e-Factura să găsească articolul sigur (A1 4.3). */
 async function catalogCode(page: Page, data: PurchasingData, uomId: number, code: string) {
@@ -166,7 +167,9 @@ test('e-Factura încărcată în inbox se potrivește cu NIR-ul, se înregistrea
   await expect(journalRow).not.toContainText('TVA dedus');
 });
 
-test('e-Factura unui serviciu fără NIR sau comandă se înregistrează cu TVA-ul scris de furnizor și se validează (R303)', async ({ page }) => {
+test('e-Factura unui serviciu fără NIR sau comandă se înregistrează cu TVA-ul scris de furnizor, se corectează și se validează (R303, R315)', async ({
+  page,
+}) => {
   await signInFirstTime(page, e2eUsers.admin.userName, e2eUsers.admin.passwordFile);
   await page.addInitScript({ content: `localStorage.setItem('erp.companyId', '${company}');` });
   await page.goto('/');
@@ -194,6 +197,18 @@ test('e-Factura unui serviciu fără NIR sau comandă se înregistrează cu TVA-
   await expect(page).toHaveURL(/\/achizitii\/facturi\/\d+$/);
   await expect(page.getByRole('heading', { level: 1 })).toContainText(`Factură ${number}`);
   await expect(page.getByRole('row', { name: new RegExp(service.itemCode) })).toContainText('1.500,00');
+
+  // Articolul greșit se schimbă pe ciornă, deși factura n-are nicio sursă; cota și totalul rămân ale documentului (R315).
+  const other = await newItem(page, `Chirie depozit E2E ${Date.now()}`, false);
+  await page.getByRole('link', { name: 'Modifică' }).click();
+  const edited = page.locator('table.order-lines tbody tr').first();
+  await pick(page, edited.locator('.variant-picker'), other.itemCode);
+  await expect(edited.getByLabel('UM', { exact: true })).not.toHaveValue('');
+  await expect(page.getByText('Fără TVA 1.500,00 · TVA 0,00 · Total 1.500,00 RON')).toBeVisible();
+  await page.getByRole('button', { name: 'Salvează', exact: true }).click();
+  await expect(page).toHaveURL(/\/achizitii\/facturi\/\d+$/);
+  await expect(page.getByRole('row', { name: new RegExp(other.itemCode) })).toContainText('1.500,00');
+
   await page.getByRole('button', { name: 'Validează factura' }).click();
   await expect(page.locator('.e-toast .e-toast-content').filter({ hasText: 'Factura a fost validată.' })).toBeVisible();
   await expect(page.getByText('Validată', { exact: true })).toBeVisible();
@@ -332,4 +347,73 @@ test('marfa cumpărată fără comandă și fără NIR intră în stoc la valida
   };
   expect([header.warehouseId, header.supplierDocNo]).toEqual([data.warehouse, number]);
   expect(lines.map((l) => [l.itemVariantId, Number(l.acceptedQty), Number(l.unitPrice)])).toEqual([[goods.variant, 10, 3]]);
+});
+
+test('factura de energie se scrie de mână, cu centru de cost și total de control, și se validează (R315)', async ({ page }) => {
+  await signInFirstTime(page, e2eUsers.admin.userName, e2eUsers.admin.passwordFile);
+  await page.addInitScript({ content: `localStorage.setItem('erp.companyId', '${company}');` });
+  await page.goto('/');
+
+  const { supplier } = await purchasingData(page);
+  const headers = await apiHeaders(page);
+  const partner = await page.request.get(`/api/core/partners/${supplier.id}`, { headers });
+  const supplierName = ((await partner.json()) as { name: string }).name;
+  const stamp = Date.now();
+  const energy = await newItem(page, `Energie E2E ${stamp}`, false);
+  const costCenter = `E2E-EN-${stamp}`;
+  const created = await page.request.post('/api/core/dimensions', {
+    headers,
+    data: {
+      id: null,
+      companyId: company,
+      dimensionType: 'COST_CENTER',
+      code: costCenter,
+      name: 'Sediu E2E',
+      parentId: null,
+      responsibleUserId: null,
+      validFrom: null,
+      validTo: null,
+      isActive: true,
+      rowVersion: null,
+    },
+  });
+  expect(created.ok(), await created.text()).toBeTruthy();
+
+  await page.goto('/achizitii/facturi');
+  await page.getByRole('link', { name: 'Factură nouă' }).click();
+  await pickPartner(page, page.locator('.order-header'), supplier.fiscalCode, supplierName);
+  const number = `E2E EN ${stamp}`;
+  await page.getByLabel('Numărul facturii').fill(number);
+  const line = page.locator('table.order-lines tbody tr').first();
+  await pick(page, line.locator('.variant-picker'), energy.itemCode);
+  await expect(line.getByLabel('UM', { exact: true })).not.toHaveValue('');
+  await line.getByLabel('Cantitate').fill('1500');
+  await line.getByLabel('Preț fără TVA').fill('0,75');
+  await line.getByLabel('Centru de cost').selectOption({ label: `${costCenter} · Sediu E2E` });
+  // Totalul e calculat de server; cel scris greșit de pe factură se vede înainte de salvare.
+  await expect(page.getByText('Fără TVA 1.125,00 · TVA 236,25 · Total 1.361,25 RON')).toBeVisible();
+  const control = page.getByLabel('Totalul de pe factură, cu TVA');
+  await control.fill('1361,2');
+  await expect(page.getByText(/diferă de cel calculat \(1\.361,25 RON\)/)).toBeVisible();
+  await control.fill('1361,25');
+  await expect(page.getByText(/diferă de cel calculat/)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Salvează', exact: true }).click();
+  await expect(page.locator('.e-toast .e-toast-content').filter({ hasText: 'Factura a fost salvată în ciornă.' })).toBeVisible();
+
+  // Fișa ciornei: centrul de cost e pe linie, iar „Modifică” deschide aceeași factură.
+  await expect(page).toHaveURL(/\/achizitii\/facturi\/\d+$/);
+  // Furnizorul din România nu are date de comerț exterior: fișa nu arată o citire eșuată.
+  await page.waitForLoadState('networkidle');
+  await expect(page.getByText('Datele nu au putut fi încărcate')).toHaveCount(0);
+  await expect(page.getByRole('row', { name: new RegExp(energy.itemCode) })).toContainText(costCenter);
+  await page.getByRole('link', { name: 'Modifică' }).click();
+  await expect(page.getByRole('heading', { name: `Modifică factura ${number}` })).toBeVisible();
+  await expect(line.getByLabel('Cantitate')).toHaveValue('1500');
+  await page.getByLabel('Observații').fill('Decembrie');
+  await page.getByRole('button', { name: 'Salvează', exact: true }).click();
+  await expect(page).toHaveURL(/\/achizitii\/facturi\/\d+$/);
+
+  await page.getByRole('button', { name: 'Validează factura' }).click();
+  await expect(page.locator('.e-toast .e-toast-content').filter({ hasText: 'Factura a fost validată.' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Modifică' })).toHaveCount(0);
 });
